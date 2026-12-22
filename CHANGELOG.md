@@ -4,9 +4,18 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through b878ac8390626812873f78cf7d68dd2202a95c9d -->
+<!-- changelog:through 496ba382f76f5ca3a48e3daff79ac802d2129e80 -->
 
 ## Unreleased
+
+### New
+
+- Encrypt, sign or do both from a button in Gmail's compose window.
+- Save recipients' public keys in GPGmail settings. Keys stay on your Mac.
+- Hide the subject line inside the encrypted message.
+- Encrypt files to attach to an email, and decrypt encrypted files.
+- Read PGP/MIME emails, with their subject, body and attachments.
+- Check the signature on messages you decrypt.
 
 ## 2.0.1 - 2026-12-17
 
