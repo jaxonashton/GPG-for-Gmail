@@ -15,6 +15,7 @@
     code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
     button { font: 600 13px -apple-system, system-ui, sans-serif; padding: 7px 14px; margin-top: 14px; }
     #current { white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 10px; border-radius: 6px; }
+    #pubkeys { padding-left: 18px; } #pubkeys li { margin: 6px 0; } #pubkeys button { margin: 0 0 0 8px; padding: 2px 8px; font-size: 12px; }
     .ok { color: #1e8e3e; } .error { color: #c5221f; }
     #update { background: rgba(26,115,232,.12); padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
     #update a { font-weight: 600; }
@@ -41,6 +42,17 @@
     <button type="submit">Save key</button>
   </form>
   <p id="status"></p>
+
+  <h1>Recipients' public keys</h1>
+  <p class="hint">To encrypt an email, GPGmail needs the recipient's public key. Keys stay on this Mac; nothing is looked up online.</p>
+  <ul id="pubkeys"></ul>
+  <form id="pubform">
+    <label for="pubkey">Add public key(s)</label>
+    <textarea id="pubkey" required spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea>
+    <p class="hint">Copy one with: <code>gpg --export -a "their@email.com" | pbcopy</code></p>
+    <button type="submit">Add key</button>
+  </form>
+  <p id="pubstatus"></p>
   <script src="dist/options.js"></script>
   <script src="dist/banner.js"></script>
 </body>

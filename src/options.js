@@ -55,4 +55,49 @@ $('remove').addEventListener('click', async () => {
   else { showStatus('Key removed.'); showKey(res); }
 });
 
+function showPubStatus(text, isError) {
+  const el = $('pubstatus');
+  el.textContent = text;
+  el.className = isError ? 'error' : 'ok';
+}
+
+function showPublicKeys(keys) {
+  const list = $('pubkeys');
+  list.replaceChildren();
+  if (keys.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'No public keys saved yet.';
+    list.appendChild(li);
+    return;
+  }
+  for (const key of keys) {
+    const li = document.createElement('li');
+    li.textContent = `${key.userIDs.join(', ') || '(no user ID)'} \u2014 ${key.fingerprint.slice(-16)}`;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', async () => {
+      const res = await send({ type: 'removePublicKey', fingerprint: key.fingerprint });
+      if (res.error) showPubStatus(res.error.message, true);
+      else showPublicKeys(res.keys);
+    });
+    li.appendChild(remove);
+    list.appendChild(li);
+  }
+}
+
+$('pubform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const res = await send({ type: 'addPublicKeys', armored: $('pubkey').value.trim() });
+  if (res.error) {
+    showPubStatus(`Not added: ${res.error.message}`, true);
+    return;
+  }
+  $('pubkey').value = '';
+  showPubStatus(res.added ? `Added ${res.added} key${res.added === 1 ? '' : 's'}.` : 'Already saved.');
+  showPublicKeys(res.keys);
+});
+
+send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+
 refresh();

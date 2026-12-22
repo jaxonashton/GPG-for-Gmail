@@ -13,7 +13,8 @@
     "safari:xcode": "npm run build && sh scripts/make-safari-app.sh"
   },
   "dependencies": {
-    "openpgp": "^6.0.0"
+    "openpgp": "^6.0.0",
+    "postal-mime": "^4.2.1"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

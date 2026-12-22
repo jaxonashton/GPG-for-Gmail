@@ -2,7 +2,14 @@
 // key never leaves here: the page sends ciphertext in and gets plaintext back.
 import * as openpgp from 'openpgp';
 import { api } from './browser-api.js';
-import { decryptArmored, describeKey, unlockKey } from './pgp.js';
+import {
+  decryptArmored, describeKey, unlockKey,
+  readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
+  decryptMessage, encryptBinary,
+} from './pgp.js';
+import { extractPGP } from './pgp-blocks.js';
+import { toBase64, fromBase64 } from './bytes.js';
+import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 
 let unlockedKey = null; // kept in memory only, dropped when Safari unloads the worker
@@ -20,9 +27,39 @@ async function getDecryptionKey(passphrase) {
   return key;
 }
 
+// Public keys used to check signatures: everyone you saved, plus your own.
+async function getVerificationKeys() {
+  const keys = await loadPublicKeys();
+  const own = await getOwnPublicKey();
+  if (own) keys.push(own);
+  return keys;
+}
+
 async function handleDecrypt({ armored, passphrase }) {
   const key = await getDecryptionKey(passphrase);
-  return { plaintext: await decryptArmored(armored, key) };
+  const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
+  return { plaintext: data, signature };
+}
+
+// Decrypts a file, or the encrypted.asc attachment of a PGP/MIME email. A
+// PGP/MIME payload is parsed into subject, body and attachments; anything else
+// comes back as the decrypted file.
+async function handleDecryptAny({ data, name = '', passphrase }) {
+  const key = await getDecryptionKey(passphrase);
+  const bytes = fromBase64(data);
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  let input = { binary: bytes };
+  if (head.includes('-----BEGIN PGP MESSAGE-----')) {
+    const [block] = extractPGP(new TextDecoder().decode(bytes));
+    if (!block) throw codedError('BAD_MESSAGE', 'Could not find a complete PGP message in that file.');
+    input = { armored: block };
+  }
+  const res = await decryptMessage(input, key, await getVerificationKeys(), 'binary');
+  if (looksLikeMime(res.data, name)) {
+    return { kind: 'mime', message: await parseMime(res.data), signature: res.signature };
+  }
+  const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
+  return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
 }
 
 async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
@@ -48,8 +85,90 @@ async function handleRemoveKey() {
   return { key: null };
 }
 
+async function loadPublicKeys() {
+  const { publicKeys = [] } = await api.storage.local.get('publicKeys');
+  const keys = [];
+  for (const armoredKeys of publicKeys) keys.push(...await openpgp.readKeys({ armoredKeys }));
+  return keys;
+}
+
+async function handleListPublicKeys() {
+  return { keys: (await loadPublicKeys()).map(describePublicKey) };
+}
+
+async function handleAddPublicKeys({ armored }) {
+  const incoming = await readPublicKeys(armored);
+  const existing = await loadPublicKeys();
+  const have = new Set(existing.map((k) => k.getFingerprint()));
+  const stored = existing.map((k) => k.armor());
+  let added = 0;
+  for (const key of incoming) {
+    if (have.has(key.getFingerprint())) continue;
+    have.add(key.getFingerprint());
+    stored.push(key.armor());
+    added++;
+  }
+  await api.storage.local.set({ publicKeys: stored });
+  return { ...(await handleListPublicKeys()), added };
+}
+
+async function handleRemovePublicKey({ fingerprint }) {
+  const kept = (await loadPublicKeys()).filter((k) => k.getFingerprint().toUpperCase() !== fingerprint);
+  await api.storage.local.set({ publicKeys: kept.map((k) => k.armor()) });
+  return handleListPublicKeys();
+}
+
+// Your own public key is derived from the saved private key; it is always an
+// encryption recipient so you can read your own sent copy.
+async function getOwnPublicKey() {
+  const { privateKey } = await getSettings();
+  if (!privateKey) return null;
+  return (await openpgp.readPrivateKey({ armoredKey: privateKey })).toPublic();
+}
+
+// Finds the keys for a list of addresses, plus your own key.
+async function resolveEncryptionKeys(recipients) {
+  const emails = [...new Set((recipients || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+  if (emails.length === 0) throw codedError('NO_RECIPIENTS', 'Add at least one recipient.');
+  const own = await getOwnPublicKey();
+  const ownEmails = own ? keyEmails(own) : [];
+  const { keys, missing } = pickRecipientKeys(await loadPublicKeys(), emails.filter((e) => !ownEmails.includes(e)));
+  if (missing.length) {
+    const err = codedError('MISSING_KEYS', `No public key saved for: ${missing.join(', ')}`);
+    err.missing = missing;
+    throw err;
+  }
+  if (own) keys.push(own);
+  if (keys.length === 0) throw codedError('NO_RECIPIENTS', 'Add at least one recipient.');
+  return keys;
+}
+
+async function handleEncrypt({ text, recipients, sign, passphrase }) {
+  const encryptionKeys = await resolveEncryptionKeys(recipients);
+  const signingKey = sign ? await getDecryptionKey(passphrase) : null;
+  return { armored: await encryptText(text, { encryptionKeys, signingKey }) };
+}
+
+async function handleEncryptFile({ name, data, recipients, sign, passphrase }) {
+  const encryptionKeys = await resolveEncryptionKeys(recipients);
+  const signingKey = sign ? await getDecryptionKey(passphrase) : null;
+  const encrypted = await encryptBinary(fromBase64(data), name, { encryptionKeys, signingKey });
+  return { name: `${name}.pgp`, data: toBase64(encrypted) };
+}
+
+async function handleSign({ text, passphrase }) {
+  return { armored: await signText(text, await getDecryptionKey(passphrase)) };
+}
+
 const handlers = {
   decrypt: handleDecrypt,
+  encrypt: handleEncrypt,
+  encryptFile: handleEncryptFile,
+  decryptAny: handleDecryptAny,
+  sign: handleSign,
+  listPublicKeys: handleListPublicKeys,
+  addPublicKeys: handleAddPublicKeys,
+  removePublicKey: handleRemovePublicKey,
   saveKey: handleSaveKey,
   getKeyInfo: handleGetKeyInfo,
   removeKey: handleRemoveKey,
@@ -69,7 +188,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!handler) return false;
   handler(message)
     .then(sendResponse)
-    .catch((err) => sendResponse({ error: { code: err.code || 'FAILED', message: err.message } }));
+    .catch((err) => sendResponse({ error: { code: err.code || 'FAILED', message: err.message, missing: err.missing } }));
   return true; // keep the channel open for the async reply
 });
 
