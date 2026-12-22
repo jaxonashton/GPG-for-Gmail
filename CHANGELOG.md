@@ -4,7 +4,7 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through 496ba382f76f5ca3a48e3daff79ac802d2129e80 -->
+<!-- changelog:through 90fa7bd2f1ddec2dfe892013000b3f71b0f0f3d0 -->
 
 ## Unreleased
 
@@ -16,6 +16,7 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 - Encrypt files to attach to an email, and decrypt encrypted files.
 - Read PGP/MIME emails, with their subject, body and attachments.
 - Check the signature on messages you decrypt.
+- A version for Chrome and other Chromium browsers, built from source for now.
 
 ## 2.0.1 - 2026-12-17
 
