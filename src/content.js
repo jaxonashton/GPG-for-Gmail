@@ -5,7 +5,7 @@
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
 // page text instead, so it doesn't care how Gmail lays out its HTML.
-import { send } from './browser-api.js';
+import { isChromium, send } from './browser-api.js';
 import { toBase64, fromBase64 } from './bytes.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
@@ -128,6 +128,8 @@ function setBodyText(body, text) {
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // Gmail's attachment limit
+// Chromium caps messages to the background at 64 MB, and base64 adds a third.
+const MAX_CHROMIUM_FILE_BYTES = 45 * 1024 * 1024;
 const HIDDEN_SUBJECT = 'Encrypted message';
 
 function findSubjectInput(body) {
@@ -398,6 +400,10 @@ async function decryptAttachment(attachment, state) {
 async function decryptFileFlow(state) {
   const file = await askForFile();
   if (!file) return;
+  if (isChromium && file.size > MAX_CHROMIUM_FILE_BYTES) {
+    await showMessage('File too large', 'This browser can only decrypt files up to 45 MB.');
+    return;
+  }
   await decryptData(await readBase64(file), file.name, state);
 }
 

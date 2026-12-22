@@ -10,6 +10,7 @@
     "test": "node --test test/",
     "icons": "node scripts/make-icons.mjs",
     "safari": "sh scripts/build-safari-clt.sh --install",
+    "chromium": "node scripts/build.mjs --chromium",
     "safari:xcode": "npm run build && sh scripts/make-safari-app.sh"
   },
   "dependencies": {

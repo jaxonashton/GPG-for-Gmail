@@ -1,7 +1,7 @@
 // Runs in the extension's background, away from the Gmail page. The private
 // key never leaves here: the page sends ciphertext in and gets plaintext back.
 import * as openpgp from 'openpgp';
-import { api } from './browser-api.js';
+import { api, isChromium } from './browser-api.js';
 import {
   decryptArmored, describeKey, unlockKey,
   readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
@@ -11,8 +11,10 @@ import { extractPGP } from './pgp-blocks.js';
 import { toBase64, fromBase64 } from './bytes.js';
 import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
+import { sessionKey } from './session-key.js';
 
-let unlockedKey = null; // kept in memory only, dropped when Safari unloads the worker
+let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
+const session = sessionKey(isChromium ? api.storage.session : undefined);
 
 async function getSettings() {
   return api.storage.local.get(['privateKey', 'passphrase']);
@@ -22,9 +24,20 @@ async function getDecryptionKey(passphrase) {
   if (unlockedKey) return unlockedKey;
   const settings = await getSettings();
   if (!settings.privateKey) throw codedError('NO_KEY', 'No private key has been added yet.');
-  const key = await unlockKey(settings.privateKey, passphrase || settings.passphrase);
-  unlockedKey = key;
+  const kept = await session.load();
+  const key = kept
+    ? await openpgp.readPrivateKey({ armoredKey: kept })
+    : await unlockKey(settings.privateKey, passphrase || settings.passphrase);
+  // Only a typed passphrase is worth keeping: otherwise the key unlocks by itself.
+  if (!kept && passphrase && !settings.passphrase) await session.save(key.armor());
+  // Chromium reads the key back each time, so the idle limit always applies.
+  if (!isChromium) unlockedKey = key;
   return key;
+}
+
+async function forgetUnlockedKey() {
+  unlockedKey = null;
+  await session.clear();
 }
 
 // Public keys used to check signatures: everyone you saved, plus your own.
@@ -65,7 +78,7 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
 async function handleSaveKey({ privateKey, passphrase, rememberPassphrase }) {
   const key = await openpgp.readPrivateKey({ armoredKey: privateKey });
   if (passphrase) await unlockKey(privateKey, passphrase); // throws if it's wrong
-  unlockedKey = null;
+  await forgetUnlockedKey();
   await api.storage.local.set({ privateKey: key.armor() });
   if (rememberPassphrase && passphrase) await api.storage.local.set({ passphrase });
   else await api.storage.local.remove('passphrase');
@@ -80,7 +93,7 @@ async function handleGetKeyInfo() {
 }
 
 async function handleRemoveKey() {
-  unlockedKey = null;
+  await forgetUnlockedKey();
   await api.storage.local.remove(['privateKey', 'passphrase']);
   return { key: null };
 }
@@ -172,7 +185,7 @@ const handlers = {
   saveKey: handleSaveKey,
   getKeyInfo: handleGetKeyInfo,
   removeKey: handleRemoveKey,
-  forgetPassphrase: async () => { unlockedKey = null; return {}; },
+  forgetPassphrase: async () => { await forgetUnlockedKey(); return {}; },
   checkUpdate: () => checkForUpdate({
     store: api.storage.local,
     fetchFn: (...args) => fetch(...args),
@@ -204,3 +217,6 @@ api.runtime.onInstalled.addListener((details) => {
     api.tabs.create({ url: api.runtime.getURL('welcome.html') });
   }
 });
+
+// Only the Chromium build has a toolbar button.
+if (api.action) api.action.onClicked.addListener(() => api.runtime.openOptionsPage());

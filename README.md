@@ -92,9 +92,26 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 
+## Chrome, Edge, Brave and other Chromium browsers
+
+This build is new. Decrypting has been tested on live Gmail in Chrome 159; encrypting, signing, and other Chromium browsers have not. It needs version 120 or later and [Node.js](https://nodejs.org) to build, and works without the Mac app.
+
+```bash
+npm install
+npm run chromium
+```
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `build/chromium` folder.
+3. Reload Gmail. The GPGmail toolbar button opens its settings, where you add your key.
+
+After changing code, run `npm run chromium` again, then click the reload arrow on GPGmail's card in `chrome://extensions`. The same build also makes `build/GPGmail-chromium-<version>.zip` for sharing.
+
+If you don't save your passphrase, this build keeps your key unlocked in memory until an hour passes without use or you quit the browser.
+
 ## Add your key
 
-Go to **Safari → Settings → Extensions → GPGmail → Settings** and paste your armored private key. You can copy it with:
+Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click the toolbar button in Chromium browsers) and paste your armored private key. You can copy it with:
 
 ```bash
 gpg --export-secret-key -a "Your Name" | pbcopy
@@ -120,6 +137,7 @@ After changing code, run `npm run safari` again to update the app, then reload t
 | `src/content.js` | The Decrypt button and in-page rendering on Gmail |
 | `src/options.js`, `extension/options.html` | Settings page for your key |
 | `extension/manifest.json` | Extension manifest (Manifest V3) |
+| `scripts/build.mjs` | Bundles the extension for Safari or Chromium |
 | `native/` | Swift app and extension stubs, Info.plists, entitlements |
 | `scripts/build-safari-clt.sh` | Builds and installs the app with only the Command Line Tools |
 | `scripts/make-safari-app.sh` | Alternative build with full Xcode (Apple's converter and `xcodebuild`) |
