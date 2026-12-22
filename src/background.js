@@ -1,7 +1,7 @@
 // Runs in the extension's background, away from the Gmail page. The private
 // key never leaves here: the page sends ciphertext in and gets plaintext back.
 import * as openpgp from 'openpgp';
-import { api, isChromium } from './browser-api.js';
+import { api, isChromium, isPreview } from './browser-api.js';
 import {
   decryptArmored, describeKey, unlockKey,
   readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
@@ -50,6 +50,7 @@ async function getVerificationKeys() {
 
 async function handleDecrypt({ armored, passphrase }) {
   const key = await getDecryptionKey(passphrase);
+  if (!isPreview) return { plaintext: await decryptArmored(armored, key) };
   const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
   return { plaintext: data, signature };
 }
@@ -175,13 +176,15 @@ async function handleSign({ text, passphrase }) {
 
 const handlers = {
   decrypt: handleDecrypt,
-  encrypt: handleEncrypt,
-  encryptFile: handleEncryptFile,
-  decryptAny: handleDecryptAny,
-  sign: handleSign,
-  listPublicKeys: handleListPublicKeys,
-  addPublicKeys: handleAddPublicKeys,
-  removePublicKey: handleRemovePublicKey,
+  ...(isPreview && {
+    encrypt: handleEncrypt,
+    encryptFile: handleEncryptFile,
+    decryptAny: handleDecryptAny,
+    sign: handleSign,
+    listPublicKeys: handleListPublicKeys,
+    addPublicKeys: handleAddPublicKeys,
+    removePublicKey: handleRemovePublicKey,
+  }),
   saveKey: handleSaveKey,
   getKeyInfo: handleGetKeyInfo,
   removeKey: handleRemoveKey,

@@ -1,5 +1,10 @@
-// Shows a "new version available" notice on the extension's own pages.
-import { api, send } from './browser-api.js';
+// Runs on the extension's own pages: shows a "new version available" notice,
+// and swaps in the parts about unfinished features in preview builds.
+import { isPreview, send } from './browser-api.js';
+
+if (isPreview) {
+  for (const el of document.querySelectorAll('[data-preview]')) el.hidden = el.dataset.preview === 'off';
+}
 
 const el = document.getElementById('update');
 if (el) {

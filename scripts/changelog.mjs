@@ -6,7 +6,7 @@
 //   node scripts/changelog.mjs page <output.html>       write the website page
 //
 // A commit adds to the changelog with lines like these in its message:
-//   Changelog-New: Encrypt files to attach to an email.
+//   Changelog-New: Dark mode for the settings page.
 //   Changelog-Improved: ...
 //   Changelog-Fixed: ...
 import { execFileSync } from 'node:child_process';

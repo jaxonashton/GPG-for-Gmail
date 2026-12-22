@@ -1,4 +1,4 @@
-import { send } from './browser-api.js';
+import { isPreview, send } from './browser-api.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('status');
@@ -98,6 +98,6 @@ $('pubform').addEventListener('submit', async (e) => {
   showPublicKeys(res.keys);
 });
 
-send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
+if (isPreview) send({ type: 'listPublicKeys' }).then((res) => { if (!res.error) showPublicKeys(res.keys); });
 
 refresh();

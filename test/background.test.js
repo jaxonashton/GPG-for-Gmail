@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
 
+globalThis.__PREVIEW__ = true; // these features are off in normal builds
+
 const store = {};
 let listener;
 globalThis.browser = {

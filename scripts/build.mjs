@@ -3,12 +3,15 @@
 //   node scripts/build.mjs             Safari
 //   node scripts/build.mjs --watch     Safari, rebuilding on every change
 //   node scripts/build.mjs --chromium  Chrome, Edge, Brave...: build/chromium/ and a zip
+//
+// Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const chromium = process.argv.includes('--chromium');
-const CHROMIUM_DIR = 'build/chromium';
+const preview = process.env.GPGMAIL_PREVIEW === '1';
+const CHROMIUM_DIR = preview ? 'build/chromium-preview' : 'build/chromium';
 
 const options = {
   entryPoints: {
@@ -21,7 +24,7 @@ const options = {
   bundle: true,
   format: 'iife',
   target: [chromium ? 'chrome120' : 'safari16'],
-  define: { __CHROMIUM__: String(chromium) },
+  define: { __CHROMIUM__: String(chromium), __PREVIEW__: String(preview) },
   minify: false,
   legalComments: 'linked',
   logLevel: 'info',
@@ -43,6 +46,7 @@ async function buildChromium() {
   const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
   manifest.minimum_chrome_version = '120';
   manifest.action = { default_title: 'GPGmail settings' }; // toolbar button, opens settings
+  if (preview) manifest.name = 'GPGmail (test build)';
   writeFileSync(`${CHROMIUM_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
@@ -60,6 +64,11 @@ async function buildChromium() {
   ]);
 
   await esbuild.build(options);
+
+  if (preview) {
+    console.log(`Built ${CHROMIUM_DIR}, a test build with unfinished features. Don't share it.`);
+    return;
+  }
 
   const zip = `GPGmail-chromium-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });

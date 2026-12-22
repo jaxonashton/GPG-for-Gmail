@@ -5,7 +5,7 @@
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
 // page text instead, so it doesn't care how Gmail lays out its HTML.
-import { isChromium, send } from './browser-api.js';
+import { isChromium, isPreview, send } from './browser-api.js';
 import { toBase64, fromBase64 } from './bytes.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
@@ -83,10 +83,14 @@ document.addEventListener('focusin', (e) => {
   if (body && !body.closest(`#${HOST_ID}`)) lastBody = body;
 }, true);
 
-setInterval(() => {
-  if (lastBody && !lastBody.isConnected) lastBody = null;
-  composeFab.hidden = !(lastBody && lastBody.offsetParent !== null);
-}, 800);
+if (isPreview) {
+  setInterval(() => {
+    if (lastBody && !lastBody.isConnected) lastBody = null;
+    composeFab.hidden = !(lastBody && lastBody.offsetParent !== null);
+  }, 800);
+} else {
+  composeFab.remove();
+}
 
 function detectRecipients(body) {
   let el = body.parentElement;
@@ -324,7 +328,11 @@ function findEncryptedElements() {
 
 async function decryptPage() {
   const elements = findEncryptedElements();
-  const attachments = findMimeAttachments();
+  const attachments = isPreview ? findMimeAttachments() : [];
+  if (!isPreview && elements.length === 0) {
+    await showMessage('Nothing to decrypt', 'Open an email that contains a PGP message, then click Decrypt.');
+    return;
+  }
   if (elements.length === 0 && attachments.length === 0) {
     const choose = await confirm('Nothing to decrypt',
       'No PGP message found on this page. If the email came with an encrypted.asc attachment or a .pgp file, download it and choose it here.',
@@ -591,7 +599,7 @@ function resultBox(res) {
   box.style.cssText = 'border-left:3px solid ' + (res.error ? '#c5221f' : '#1e8e3e') + ';padding:4px 0 4px 12px;margin:4px 0;';
   const label = document.createElement('div');
   label.style.cssText = 'font:600 12px system-ui,sans-serif;margin-bottom:6px;color:' + (res.error ? '#c5221f' : '#1e8e3e');
-  label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPGmail.${signatureNote(res.signature)}`;
+  label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPGmail${res.signature ? `.${signatureNote(res.signature)}` : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');

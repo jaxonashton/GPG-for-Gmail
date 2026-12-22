@@ -11,6 +11,8 @@
     "icons": "node scripts/make-icons.mjs",
     "safari": "sh scripts/build-safari-clt.sh --install",
     "chromium": "node scripts/build.mjs --chromium",
+    "chromium:preview": "GPGMAIL_PREVIEW=1 node scripts/build.mjs --chromium",
+    "safari:preview": "GPGMAIL_PREVIEW=1 sh scripts/build-safari-clt.sh --install",
     "safari:xcode": "npm run build && sh scripts/make-safari-app.sh"
   },
   "dependencies": {

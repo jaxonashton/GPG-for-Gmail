@@ -6,7 +6,14 @@
 #   sh scripts/build-safari-clt.sh            build into build/GPGmail.app
 #   sh scripts/build-safari-clt.sh --install  also copy to ~/Applications and register it
 #   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
+#
+# Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 set -e
+
+if [ "$GPGMAIL_PREVIEW" = "1" ] && [ "$1" = "--zip" ]; then
+  echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
+  exit 1
+fi
 cd "$(dirname "$0")/.."
 
 MIN_OS=14.0

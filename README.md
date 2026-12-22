@@ -34,27 +34,7 @@ Open an email in Gmail and click the blue **Decrypt** button in the bottom-right
 - **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside Gmail.
 - **It doesn't rely on Gmail's internal class names.** It finds messages by their PGP markers, so Gmail redesigns shouldn't break it.
 
-## Encrypt and sign
-
-Write your email in Gmail, click inside the message, then click the blue **Encrypt / Sign** button in the bottom-right corner. Choose **Encrypt and sign**, **Encrypt only**, or **Sign only**. GPGmail fills in the recipients it finds in the To, Cc and Bcc fields (you can edit the list) and replaces your message with the protected text.
-
-- **Recipients need a public key saved first.** Add them in **GPGmail settings → Recipients' public keys**. Keys stay on your Mac; nothing is looked up online.
-- **Your own key is always included**, so you can read the copy in your Sent folder. This uses the private key you saved for decrypting.
-- **Hide the subject.** When you encrypt, the subject moves inside the encrypted text (as a `Subject:` line) and Gmail's subject becomes "Encrypted message". Untick the option in the dialog to keep your own subject.
-- **Attachments:** choose **Encrypt files**, pick the files, and GPGmail saves encrypted `.pgp` copies to your Downloads folder. Attach those instead of the originals.
-- **It uses inline PGP, not PGP/MIME.** The sender, recipients and date stay visible. For the cleanest result, switch the message to plain text mode (the ⋮ menu in the compose window).
-- **Gmail saves drafts as you type**, so anything you typed before clicking the button has already been sent to Google as a draft. For sensitive messages, write the text elsewhere and paste it in right before you click the button.
-- **Bcc recipients** can't be hidden: the encrypted message lists the key IDs of everyone it was encrypted to.
-
-## Read PGP/MIME messages and encrypted files
-
-Some mail programs send encrypted email as PGP/MIME: the message arrives nearly empty, with the real email (subject, body and attachments) sealed inside an attachment called `encrypted.asc`. Click **Decrypt** on such an email and GPGmail fetches that attachment, decrypts it and shows the subject, sender, body and attachments in its own window. Each attachment has a Save button.
-
-If it can't fetch the attachment by itself (or the page has nothing to decrypt), click **Decrypt**, then **Choose file…**, and pick a downloaded `encrypted.asc`, `.pgp`, `.gpg` or `.asc` file. A decrypted file is saved to your Downloads folder.
-
-If the sender's public key is in your settings, GPGmail also tells you whether the signature is valid. It never shows a message as HTML: you always get plain text.
-
-It can read PGP/MIME but can't send it.
+It only decrypts. It can't encrypt or sign.
 
 ## Download
 
@@ -94,7 +74,7 @@ If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications 
 
 ## Chrome, Edge, Brave and other Chromium browsers
 
-This build is new. Decrypting has been tested on live Gmail in Chrome 159; encrypting, signing, and other Chromium browsers have not. It needs version 120 or later and [Node.js](https://nodejs.org) to build, and works without the Mac app.
+This build is new. It has been tested on live Gmail in Chrome 159, but not in other Chromium browsers. It needs version 120 or later and [Node.js](https://nodejs.org) to build, and works without the Mac app.
 
 ```bash
 npm install
@@ -129,6 +109,8 @@ npm run build   # build once
 
 To make a release zip (universal app, Apple silicon and Intel), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
 
+Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview` or `npm run chromium:preview`.
+
 After changing code, run `npm run safari` again to update the app, then reload the extension in Safari.
 
 | Path | What it is |
@@ -147,7 +129,7 @@ After changing code, run `npm run safari` again to update the app, then reload t
 [CHANGELOG.md](CHANGELOG.md) and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update after every push to `master`. To list a change, add a line to the commit message:
 
 ```text
-Changelog-New: Encrypt files to attach to an email.
+Changelog-New: Dark mode for the settings page.
 Changelog-Improved: ...
 Changelog-Fixed: ...
 ```

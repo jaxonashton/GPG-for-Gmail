@@ -10,12 +10,6 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ### New
 
-- Encrypt, sign or do both from a button in Gmail's compose window.
-- Save recipients' public keys in GPGmail settings. Keys stay on your Mac.
-- Hide the subject line inside the encrypted message.
-- Encrypt files to attach to an email, and decrypt encrypted files.
-- Read PGP/MIME emails, with their subject, body and attachments.
-- Check the signature on messages you decrypt.
 - A version for Chrome and other Chromium browsers, built from source for now.
 
 ## 2.0.1 - 2026-12-17
