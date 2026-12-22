@@ -1,13 +1,14 @@
 <p align="center">
-  <a href="https://jaxonashton.github.io/gpg-for-gmail/"><img src="https://jaxonashton.github.io/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
+  <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/"><img src="https://jaxonashton.github.io/apps/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
 </p>
 
 <h1 align="center">GPGmail for Safari 27+</h1>
 
 <p align="center">
   Safari extension that decrypts PGP-encrypted messages in Gmail.<br>
-  <a href="https://jaxonashton.github.io/gpg-for-gmail/">Website</a> ·
-  <a href="https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/latest">Download</a>
+  <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/">Website</a> ·
+  <a href="https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/latest">Download</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 > **This is an updated fork for Safari 27 and later.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
@@ -102,6 +103,21 @@ After changing code, run `npm run safari` again to update the app, then reload t
 | `native/` | Swift app and extension stubs, Info.plists, entitlements |
 | `scripts/build-safari-clt.sh` | Builds and installs the app with only the Command Line Tools |
 | `scripts/make-safari-app.sh` | Alternative build with full Xcode (Apple's converter and `xcodebuild`) |
+
+### Changelog
+
+[CHANGELOG.md](CHANGELOG.md) and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update after every push to `master`. To list a change, add a line to the commit message:
+
+```text
+Changelog-New: Encrypt files to attach to an email.
+Changelog-Improved: ...
+Changelog-Fixed: ...
+```
+
+- New entries go under **Unreleased**. Publishing a GitHub release tagged like `v2.1.0` moves them under that version.
+- Commits without these lines are left out.
+- The update is a commit of its own on `master`, so run `git pull --rebase` before your next push.
+- To correct an entry, edit `CHANGELOG.md` and push. The page follows.
 
 ## License
 

@@ -1,0 +1,76 @@
+# Keeps CHANGELOG.md and https://jaxonashton.github.io/apps/gpg-for-gmail/changelog
+# up to date. See "Changelog" in README.md for how to write entries.
+name: Changelog
+
+on:
+  push:
+    branches: [master]
+  release:
+    types: [released]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One run at a time, so two pushes can't overwrite each other.
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'jaxonashton/GPG-For-Gmail.safariextension'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Add notes from new commits
+        run: node scripts/changelog.mjs collect
+
+      - name: Move Unreleased under the new version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PUBLISHED: ${{ github.event.release.published_at }}
+        run: node scripts/changelog.mjs release "$TAG" "$(TZ=America/New_York date -d "$PUBLISHED" +%F)"
+
+      - name: Save CHANGELOG.md
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update changelog"
+          for try in 1 2 3; do
+            git push && exit 0
+            git pull --rebase
+          done
+          exit 1
+
+      - name: Get the website
+        uses: actions/checkout@v7
+        with:
+          repository: jaxonashton/apps
+          ref: main
+          ssh-key: ${{ secrets.APPS_DEPLOY_KEY }}
+          path: site
+
+      - name: Update the website page
+        run: |
+          node scripts/changelog.mjs page site/gpg-for-gmail/changelog.html
+          cd site
+          git add gpg-for-gmail/changelog.html
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update GPG for Gmail changelog"
+          for try in 1 2 3; do
+            git push && exit 0
+            git pull --rebase
+          done
+          exit 1
