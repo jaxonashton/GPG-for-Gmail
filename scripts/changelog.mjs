@@ -104,90 +104,120 @@ function longDate(iso) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 }
 
-/** Renders the page, styled to match the app's main page. */
+/** Renders the page in the same layout as Crescendo's changelog, in this app's colors. */
 export function renderPage({ sections }) {
   const shown = sections.filter((section) => section.name !== 'Unreleased' || section.notes.length);
   const latest = sections.find((section) => section.name !== 'Unreleased')?.name;
   const entries = shown.map(({ name, date, notes }) => {
     const unreleased = name === 'Unreleased';
-    const badge = unreleased ? ' <span class="tag r">In development</span>' : name === latest ? ' <span class="tag">Latest</span>' : '';
-    const meta = unreleased
-      ? 'Not in a download yet'
-      : `${date ? `<time datetime="${escape(date)}">${longDate(date)}</time> · ` : ''}<a href="${REPO}/releases/tag/v${escape(name)}">Release on GitHub</a>`;
-    const lists = TYPES.map((type) => {
-      const items = notes.filter((note) => note.type === type);
-      if (!items.length) return '';
-      return `<h3 class="${type.toLowerCase()}">${type}</h3>\n<ul>\n${items.map((note) => `<li>${inline(note.text)}</li>`).join('\n')}\n</ul>\n`;
-    }).join('');
-    return `<article>\n<h2>${unreleased ? 'Unreleased' : `Version ${escape(name)}`}${badge}</h2>\n<p class="meta">${meta}</p>\n${lists || '<p>No user-facing changes were noted for this build.</p>\n'}</article>`;
+    const meta = [`<h2 class="ver">${escape(name)}</h2>`];
+    if (unreleased) meta.push('<div class="date">Not released yet</div>', '<div class="latest">In development</div>');
+    else {
+      if (date) meta.push(`<div class="date"><time datetime="${escape(date)}">${longDate(date)}</time></div>`);
+      meta.push(`<div class="date"><a href="${REPO}/releases/tag/v${escape(name)}">Release on GitHub</a></div>`);
+      if (name === latest) meta.push('<div class="latest">Latest</div>');
+    }
+    const items = TYPES.flatMap((type) => notes.filter((note) => note.type === type))
+      .map(({ type, text }) => `<li><span class="tag ${type.toLowerCase()}">${type}</span><span class="txt">${inline(text)}</span></li>`);
+    const list = items.length ? `<ul class="items">\n${items.join('\n')}\n</ul>` : '<p class="none">No user-facing changes were noted for this build.</p>';
+    return `<li class="entry"><div class="meta">${meta.join('')}</div>${list}</li>`;
   });
-  const description = 'What each build of GPG for Gmail added, improved and fixed.';
-  const link = 'style="color:#A8A9B0;text-decoration:underline;font-weight:400"';
+  const title = 'Changelog — GPG for Gmail';
+  const description = 'What’s new in GPG for Gmail, the browser extension that decrypts PGP email: new features, improvements and fixed bugs, version by version.';
   return `<!doctype html>
 <!-- Generated from CHANGELOG.md in ${REPO}. Edits made here are overwritten. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Changelog | GPG for Gmail</title>
-<meta name="description" content="${description}">
+<title>${title}</title>
 <link rel="canonical" href="${SITE}/gpg-for-gmail/changelog">
+<meta name="description" content="${description}">
 <link rel="icon" type="image/png" sizes="32x32" href="${SITE}/img/favicon-gpg-32.png">
 <link rel="apple-touch-icon" href="${SITE}/img/apple-touch-gpg.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JFMedia App Studio">
-<meta property="og:title" content="Changelog | GPG for Gmail">
+<meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${SITE}/gpg-for-gmail/changelog">
+<meta property="og:locale" content="en_US">
 <meta property="og:image" content="${SITE}/img/og-gpg.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GPG for Gmail, a browser extension that decrypts PGP email">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="${SITE}/img/og-gpg.png">
+<meta name="twitter:image:alt" content="GPG for Gmail, a browser extension that decrypts PGP email">
 <meta name="theme-color" content="#0c0b11">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
 <style>
-body{margin:0;background:#0E0F12;color:#F2F1EE;font-family:Lato,system-ui,sans-serif}
-a{color:#6FE3FF}a:hover{color:#B8F1FF}
-header{max-width:1160px;margin:0 auto;padding:20px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#F2F1EE;font:900 20px/1 Lato,system-ui,sans-serif;letter-spacing:-0.02em}
-.brand:hover{color:#fff}
-.brand img{width:40px;height:40px;border-radius:10px;display:block}
-.back{text-decoration:none;color:#A8A9B0;font-size:15px;padding:14px 4px}
-.back:hover{color:#F2F1EE}
-main{max-width:820px;margin:0 auto;padding:56px 32px 64px}
-h1{margin:0 0 16px;font:900 64px/1.02 Lato,system-ui,sans-serif;letter-spacing:-0.045em}
-h2{margin:0;font:900 26px/1.25 Lato,system-ui,sans-serif;letter-spacing:-0.02em}
-h3{margin:22px 0 8px;font:700 13px/1 Lato,system-ui,sans-serif;letter-spacing:0.14em;text-transform:uppercase}
-h3.new{color:#19d9ff}h3.improved{color:#C9C2FF}h3.fixed{color:#8FE0B0}
-p{font-size:17px;line-height:1.65;color:#A9ABB5;margin:0}
-.lede{font-size:21px;color:#C9CBD3}
-.meta{font-size:15px;margin-top:4px}
-article{background:#15171C;border:1px solid #262930;border-radius:20px;padding:28px;margin-top:24px}
-ul{margin:0;padding-left:20px;color:#C9CBD3;font-size:17px;line-height:1.6}
-li+li{margin-top:6px}
-code{font:400 0.92em ui-monospace,SFMono-Regular,Menlo,monospace;background:#1B1E25;border-radius:6px;padding:2px 6px;color:#E4E6EC}
-.tag{display:inline-block;margin-left:8px;padding:3px 10px;border:1px solid #3A3C44;border-radius:999px;font:700 12px/1.4 Lato,system-ui,sans-serif;letter-spacing:0.02em;color:#A8A9B0;vertical-align:middle}
-.tag.r{border-color:#8a7bff;color:#C9C2FF}
-footer{max-width:1160px;margin:0 auto;padding:28px 32px 48px;border-top:1px solid #262930;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;font-size:14px;line-height:1.5;color:#A8A9B0}
-footer div{display:flex;flex-wrap:wrap;gap:20px}
-@media (max-width:820px){h1{font-size:48px}}
+  :root { --cyan: #19d9ff; --stage: #0E0F12; --text: #F2F1EE; --sub: #A8A9B0; --muted: #8F9099; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--stage); color: var(--text); font: 17px/1.6 Lato, system-ui, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 32px; }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 84px; max-width: 1120px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 900 20px/1 Lato, system-ui, sans-serif; letter-spacing: -.02em; }
+  .brand img { width: 40px; height: 40px; border-radius: 10px; display: block; }
+  .nav a.back { text-decoration: none; color: var(--sub); font-weight: 700; font-size: 15px; text-align: right; }
+  .nav a.back:hover { color: #fff; }
+  header.top { padding: 56px 0 40px; background: radial-gradient(760px 360px at 50% -40px, rgba(138,123,255,.28), transparent 70%); text-align: center; }
+  .eyebrow { display: inline-block; font-size: 13px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 18px; }
+  h1 { margin: 0; font-weight: 900; letter-spacing: -.04em; line-height: 1.02; font-size: 72px; }
+  .lede { margin: 20px auto 0; max-width: 560px; font-size: 19px; color: #C9CBD3; }
+  ol { list-style: none; margin: 24px 0 72px; padding: 0; }
+  li.entry { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; padding: 28px 0; border-top: 1px solid #262930; }
+  li.entry:first-child { border-top: 0; }
+  .meta .ver { margin: 0; font-weight: 900; font-size: 18px; line-height: 1.6; letter-spacing: -.01em; }
+  .meta .date { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .meta .date a:hover { color: #fff; }
+  .meta .latest { display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--cyan);
+    background: rgba(25,217,255,.14); padding: 3px 9px; border-radius: 999px; }
+  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-content: start; }
+  .items li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: baseline; color: #D4D5DB; font-size: 18px; }
+  .items a { color: #6FE3FF; }
+  .items a:hover { color: #B8F1FF; }
+  .none { margin: 0; color: var(--sub); }
+  .txt { overflow-wrap: anywhere; }
+  .tag { justify-self: start; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+  .tag.new { color: var(--cyan); background: rgba(25,217,255,.14); }
+  .tag.improved { color: #C9C2FF; background: rgba(138,123,255,.18); }
+  .tag.fixed { color: #9FD8B0; background: rgba(60,180,100,.16); }
+  code { font: 400 .92em ui-monospace, SFMono-Regular, Menlo, monospace; background: #1B1E25; border-radius: 6px; padding: 2px 6px; }
+  .foot { margin: 0 0 56px; font-size: 14px; color: var(--muted); }
+  footer { max-width: 1160px; margin: 0 auto; padding: 28px 32px 48px; border-top: 1px solid #262930; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font: 400 14px/1.5 Lato, system-ui, sans-serif; color: var(--sub); }
+  footer div { display: flex; flex-wrap: wrap; gap: 20px; }
+  @media (max-width: 700px) { h1 { font-size: 48px; } li.entry { grid-template-columns: 1fr; gap: 8px; } .items li { grid-template-columns: 1fr; gap: 4px; } .items { margin-top: 8px; } }
+  .skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #fff; color: #000; padding: 10px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; }
+  .skip:focus { left: 12px; }
 </style>
 <script src="https://analytics.ahrefs.com/analytics.js" data-key="YI5WWChBziEVMXxw/VDbDQ" async></script>
 </head>
 <body>
-<header>
-<a class="brand" href="./"><img src="img/icon.png" alt="">GPG for Gmail</a>
-<a class="back" href="./#roadmap">&larr; Back to Roadmap</a>
-</header>
-<main>
-<h1>Changelog</h1>
-<p class="lede">${description} Newest first.</p>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main"><div class="wrap">
+  <a class="brand" href="./"><img src="img/icon.png" alt="">GPG for Gmail</a>
+  <a class="back" href="./#roadmap">Back to Roadmap</a>
+</div></nav>
+<header class="top"><div class="wrap">
+  <span class="eyebrow">Changelog</span>
+  <h1>What’s new.</h1>
+  <p class="lede">Every version of GPG for Gmail, newest first, with what’s new, what’s better and what we’ve fixed.</p>
+</div></header>
+<main class="wrap" id="main">
+<ol>
 ${entries.join('\n')}
+</ol>
+<p class="foot">GPG for Gmail is an independent project and isn’t affiliated with or endorsed by Google. Gmail is a trademark of Google LLC.</p>
 </main>
 <footer>
-<span>© 2026 <a href="https://jaxonfox.media" ${link}>JFMedia</a></span>
+<span>© 2026 <a href="https://jaxonfox.media">JFMedia</a></span>
 <div>
-<a href="${SITE}/privacy/" ${link}>Privacy Policy</a>
-<a href="${SITE}/terms/" ${link}>Terms of Service</a>
-<a href="${SITE}/contact/" ${link}>Contact</a>
+<a href="${SITE}/privacy/">Privacy Policy</a>
+<a href="${SITE}/terms/">Terms of Service</a>
+<a href="${SITE}/contact/">Contact</a>
 </div>
 </footer>
 </body>

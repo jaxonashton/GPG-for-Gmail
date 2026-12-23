@@ -33,7 +33,8 @@ test('the page escapes HTML and hides an empty Unreleased section', () => {
   const page = renderPage(log);
   assert.match(page, /No &lt;script&gt; &amp; <code>code<\/code>/);
   assert.match(page, /January 2, 2026/);
-  assert.doesNotMatch(page, /<h2>Unreleased/);
+  assert.match(page, /<span class="tag fixed">Fixed<\/span>/);
+  assert.doesNotMatch(page, /Unreleased/);
 });
 
 test('collects pushed commits, then moves them under a release', () => {
