@@ -77,3 +77,9 @@ test('collects pushed commits, then moves them under a release', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the page turns https links into real links, and nothing else', () => {
+  const page = renderPage(parse('# C\n\n## Unreleased\n\n### New\n\n- In the [Store](https://example.com/a?b=1&c=2). [Bad](javascript:alert(1))\n'));
+  assert.match(page, /In the <a href="https:\/\/example\.com\/a\?b=1&amp;c=2">Store<\/a>\./);
+  assert.match(page, /\[Bad\]\(javascript:alert\(1\)\)/);
+});

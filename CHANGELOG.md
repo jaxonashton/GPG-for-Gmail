@@ -8,25 +8,19 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ## Unreleased
 
-### New
-
-- A version for Chrome and other Chromium browsers, now in the [Chrome Web Store](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn).
-- A version for Firefox 140 and later, built from source for now.
-
-### Improved
-
-- The extension's pages and messages now use the name GPG for Gmail, matching the website.
-
 ## 2.0.1 - 2026-12-17
 
 ### New
 
 - A welcome page opens the first time the extension is installed.
-- The extension checks GitHub once a day for a newer release and shows a banner on its settings and welcome pages. It sends nothing about you.
+- A version for Chrome and other Chromium browsers, in the [Chrome Web Store](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) since December 23, 2026.
+- A public beta for Firefox 140 and later, in review at Firefox Add-ons.
+- The Safari version checks GitHub once a day for a newer release and shows a banner on its settings and welcome pages. It sends nothing about you.
 
 ### Improved
 
 - New icon, matching the project site.
+- The Chrome and Firefox versions use the name GPG for Gmail on their pages and messages, matching the website.
 
 ## 2.0.0 - 2026-12-14
 

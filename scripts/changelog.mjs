@@ -96,7 +96,9 @@ export function release(log, tag, date, laterNotes = []) {
 }
 
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const inline = (text) => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+const inline = (text) => escape(text)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
 
 function longDate(iso) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
