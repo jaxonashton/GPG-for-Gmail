@@ -91,9 +91,26 @@ If you don't save your passphrase, this build keeps your key unlocked in memory 
 
 This build doesn't check GitHub for updates.
 
+## Firefox
+
+This build is new. It has been tested on live Gmail in Firefox 162, but not in other Gecko-based browsers such as Waterfox, LibreWolf or Zen. It needs version 140 or later and [Node.js](https://nodejs.org) to build.
+
+```bash
+npm install
+npm run firefox
+```
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on** and choose `manifest.json` in the `build/firefox` folder.
+3. Reload Gmail. The GPG for Gmail toolbar button opens its settings, where you add your key.
+
+Firefox removes temporary add-ons when it quits, so load it again after a restart. Like the Chromium build, it keeps your key unlocked in memory for up to an hour without use, and doesn't check GitHub for updates.
+
+[BUILD-FIREFOX.md](BUILD-FIREFOX.md) has the exact steps for rebuilding the published package.
+
 ## Add your key
 
-Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click the toolbar button in Chromium browsers) and paste your armored private key. You can copy it with:
+Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click the toolbar button in Chromium browsers and Firefox) and paste your armored private key. You can copy it with:
 
 ```bash
 gpg --export-secret-key -a "Your Name" | pbcopy
@@ -111,7 +128,7 @@ npm run build   # build once
 
 To make a release zip (universal app, Apple silicon and Intel), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
 
-Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview` or `npm run chromium:preview`.
+Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview`, `npm run chromium:preview` or `npm run firefox:preview`.
 
 After changing code, run `npm run safari` again to update the app, then reload the extension in Safari.
 
@@ -121,7 +138,7 @@ After changing code, run `npm run safari` again to update the app, then reload t
 | `src/content.js` | The Decrypt button and in-page rendering on Gmail |
 | `src/options.js`, `extension/options.html` | Settings page for your key |
 | `extension/manifest.json` | Extension manifest (Manifest V3) |
-| `scripts/build.mjs` | Bundles the extension for Safari or Chromium |
+| `scripts/build.mjs` | Bundles the extension for Safari, Chromium or Firefox |
 | `native/` | Swift app and extension stubs, Info.plists, entitlements |
 | `scripts/build-safari-clt.sh` | Builds and installs the app with only the Command Line Tools |
 | `scripts/make-safari-app.sh` | Alternative build with full Xcode (Apple's converter and `xcodebuild`) |

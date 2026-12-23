@@ -1,4 +1,4 @@
-// Chromium stops an idle background worker after about 30 seconds, which would
+// Chromium and Firefox stop an idle background script after about 30 seconds, which would
 // mean typing the passphrase again for nearly every email. There, the unlocked
 // key is kept in storage.session: memory only, never written to disk, and out
 // of reach of web pages and content scripts. It is dropped after an hour

@@ -6,8 +6,8 @@ if (globalThis.__PREVIEW__) {
   for (const el of document.querySelectorAll('[data-preview]')) el.hidden = el.dataset.preview === 'off';
 }
 
-// Chromium browsers get updates from the store instead.
-const el = globalThis.__CHROMIUM__ ? null : document.getElementById('update');
+// Chromium browsers and Firefox get updates from the store instead.
+const el = globalThis.__STORE__ ? null : document.getElementById('update');
 if (el) {
   send({ type: 'checkUpdate' }).then((res) => {
     if (!res || !res.available) return;

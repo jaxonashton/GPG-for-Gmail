@@ -14,7 +14,7 @@ import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
-const session = sessionKey(globalThis.__CHROMIUM__ ? api.storage.session : undefined);
+const session = sessionKey(globalThis.__STORE__ ? api.storage.session : undefined);
 
 async function getSettings() {
   return api.storage.local.get(['privateKey', 'passphrase']);
@@ -30,8 +30,8 @@ async function getDecryptionKey(passphrase) {
     : await unlockKey(settings.privateKey, passphrase || settings.passphrase);
   // Only a typed passphrase is worth keeping: otherwise the key unlocks by itself.
   if (!kept && passphrase && !settings.passphrase) await session.save(key.armor());
-  // Chromium reads the key back each time, so the idle limit always applies.
-  if (!globalThis.__CHROMIUM__) unlockedKey = key;
+  // Store builds read the key back each time, so the idle limit always applies.
+  if (!globalThis.__STORE__) unlockedKey = key;
   return key;
 }
 
@@ -189,8 +189,8 @@ const handlers = {
   getKeyInfo: handleGetKeyInfo,
   removeKey: handleRemoveKey,
   forgetPassphrase: async () => { await forgetUnlockedKey(); return {}; },
-  // Chromium browsers get updates from the store, so that build never contacts GitHub.
-  ...(!globalThis.__CHROMIUM__ && {
+  // Store builds (Chromium and Firefox) are updated by the store, so they never contact GitHub.
+  ...(!globalThis.__STORE__ && {
     checkUpdate: () => checkForUpdate({
       store: api.storage.local,
       fetchFn: (...args) => fetch(...args),
@@ -224,5 +224,5 @@ api.runtime.onInstalled.addListener((details) => {
   }
 });
 
-// Only the Chromium build has a toolbar button.
+// Only the Chromium and Firefox builds have a toolbar button.
 if (api.action) api.action.onClicked.addListener(() => api.runtime.openOptionsPage());

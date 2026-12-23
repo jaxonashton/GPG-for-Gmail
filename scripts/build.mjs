@@ -1,17 +1,19 @@
-// Bundles src/ for Safari (into extension/dist/) or Chromium browsers.
+// Bundles src/ for Safari (into extension/dist/), Chromium browsers or Firefox.
 //
 //   node scripts/build.mjs             Safari
 //   node scripts/build.mjs --watch     Safari, rebuilding on every change
 //   node scripts/build.mjs --chromium  Chrome, Edge, Brave...: build/chromium/ and a zip
+//   node scripts/build.mjs --firefox   Firefox and its relatives: build/firefox/ and a zip
 //
 // Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-const chromium = process.argv.includes('--chromium');
+const browser = ['chromium', 'firefox'].find((name) => process.argv.includes(`--${name}`)) || 'safari';
+const store = browser !== 'safari'; // published in an extension store
 const preview = process.env.GPGMAIL_PREVIEW === '1';
-const CHROMIUM_DIR = preview ? 'build/chromium-preview' : 'build/chromium';
+const STORE_DIR = `build/${browser}${preview ? '-preview' : ''}`;
 
 const options = {
   entryPoints: {
@@ -20,23 +22,23 @@ const options = {
     options: 'src/options.js',
     banner: 'src/banner.js',
   },
-  outdir: chromium ? `${CHROMIUM_DIR}/dist` : 'extension/dist',
+  outdir: store ? `${STORE_DIR}/dist` : 'extension/dist',
   bundle: true,
   format: 'iife',
-  target: [chromium ? 'chrome120' : 'safari16'],
+  target: { safari: 'safari16', chromium: 'chrome120', firefox: 'firefox140' }[browser],
   // Read these directly where they're used, not through a shared constant, or
-  // esbuild can't leave the switched-off code out of the Chromium package.
+  // esbuild can't leave the switched-off code out of the store packages.
   // __PREVIEW__ covers encrypting, signing, files, PGP/MIME, public keys and
   // signature checks.
-  define: { 'globalThis.__CHROMIUM__': String(chromium), 'globalThis.__PREVIEW__': String(preview) },
+  define: { 'globalThis.__STORE__': String(store), 'globalThis.__PREVIEW__': String(preview) },
   minify: false,
-  minifySyntax: chromium, // drops switched-off code from the store package
+  minifySyntax: store, // drops switched-off code from the store package
   legalComments: 'linked',
   logLevel: 'info',
 };
 
-if (chromium) {
-  await buildChromium();
+if (store) {
+  await buildForStore();
 } else if (process.argv.includes('--watch')) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
@@ -44,19 +46,31 @@ if (chromium) {
   await esbuild.build(options);
 }
 
-async function buildChromium() {
-  rmSync(CHROMIUM_DIR, { recursive: true, force: true });
-  cpSync('extension', CHROMIUM_DIR, { recursive: true, filter: (path) => path !== 'extension/dist' });
+async function buildForStore() {
+  rmSync(STORE_DIR, { recursive: true, force: true });
+  cpSync('extension', STORE_DIR, { recursive: true, filter: (path) => path !== 'extension/dist' });
 
   const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
-  manifest.minimum_chrome_version = '120';
+  if (browser === 'chromium') {
+    manifest.minimum_chrome_version = '120';
+  } else {
+    // Firefox runs the same file as an event page, not a service worker.
+    manifest.background = { scripts: [manifest.background.service_worker] };
+    manifest.browser_specific_settings = {
+      gecko: {
+        id: 'gpg-for-gmail@jaxonashton.github.io', // permanent once published
+        strict_min_version: '140.0', // first version that reads the line below
+        data_collection_permissions: { required: ['none'] },
+      },
+    };
+  }
   // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
   manifest.name = 'GPG for Gmail\u2122';
   manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122. Your private key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
   manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
   if (preview) manifest.name = 'GPG for Gmail\u2122 (test build)';
-  writeFileSync(`${CHROMIUM_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(`${STORE_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
   reword('welcome.html', [[
@@ -75,18 +89,18 @@ async function buildChromium() {
   await esbuild.build(options);
 
   if (preview) {
-    console.log(`Built ${CHROMIUM_DIR}, a test build with unfinished features. Don't share it.`);
+    console.log(`Built ${STORE_DIR}, a test build with unfinished features. Don't share it.`);
     return;
   }
 
-  const zip = `GPG-for-Gmail-chromium-${manifest.version}.zip`;
+  const zip = `GPG-for-Gmail-${browser}-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });
-  execFileSync('zip', ['-rqX', `../${zip}`, '.', '-x', '*.DS_Store'], { cwd: CHROMIUM_DIR });
-  console.log(`Built ${CHROMIUM_DIR} and build/${zip}`);
+  execFileSync('zip', ['-rqX', `../${zip}`, '.', '-x', '*.DS_Store'], { cwd: STORE_DIR });
+  console.log(`Built ${STORE_DIR} and build/${zip}`);
 }
 
 function reword(file, swaps) {
-  const path = `${CHROMIUM_DIR}/${file}`;
+  const path = `${STORE_DIR}/${file}`;
   let html = readFileSync(path, 'utf8');
   for (const [from, to] of swaps) {
     if (!html.includes(from)) throw new Error(`${file} no longer contains: ${from}`);

@@ -408,7 +408,7 @@ async function decryptAttachment(attachment, state) {
 async function decryptFileFlow(state) {
   const file = await askForFile();
   if (!file) return;
-  if (globalThis.__CHROMIUM__ && file.size > MAX_CHROMIUM_FILE_BYTES) {
+  if (globalThis.__STORE__ && file.size > MAX_CHROMIUM_FILE_BYTES) {
     await showMessage('File too large', 'This browser can only decrypt files up to 45 MB.');
     return;
   }
