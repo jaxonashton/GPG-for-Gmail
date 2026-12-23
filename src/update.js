@@ -1,6 +1,6 @@
 // Checks GitHub for a newer release. Only asks for the public "latest release"
 // info; nothing about the user is sent. Pure helpers live here so they can be tested.
-export const RELEASES_API = 'https://api.github.com/repos/jaxonashton/GPG-For-Gmail.safariextension/releases/latest';
+export const RELEASES_API = 'https://api.github.com/repos/jaxonashton/GPG-for-Gmail/releases/latest';
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // "v2.1.0" -> [2, 1, 0]; returns null if it isn't a plain dotted version.
@@ -22,7 +22,7 @@ export function isNewer(latest, current) {
 
 // Only ever link to this repo's releases page, whatever the API returns.
 export function safeReleaseUrl(url) {
-  const prefix = 'https://github.com/jaxonashton/GPG-For-Gmail.safariextension/';
+  const prefix = 'https://github.com/jaxonashton/GPG-for-Gmail/';
   return typeof url === 'string' && url.startsWith(prefix) ? url : prefix + 'releases/latest';
 }
 

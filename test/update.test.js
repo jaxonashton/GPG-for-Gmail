@@ -19,15 +19,15 @@ test('parseVersion and isNewer', () => {
 });
 
 test('safeReleaseUrl only allows this repo', () => {
-  assert.equal(safeReleaseUrl('https://evil.example/x'), 'https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/latest');
-  const good = 'https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/tag/v2.1.0';
+  assert.equal(safeReleaseUrl('https://evil.example/x'), 'https://github.com/jaxonashton/GPG-for-Gmail/releases/latest');
+  const good = 'https://github.com/jaxonashton/GPG-for-Gmail/releases/tag/v2.1.0';
   assert.equal(safeReleaseUrl(good), good);
 });
 
 test('reports a newer release and caches for a day', async () => {
   const store = memStore();
   let calls = 0;
-  const fetchFn = async (...a) => { calls++; return okFetch('v2.1.0', 'https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/tag/v2.1.0')(...a); };
+  const fetchFn = async (...a) => { calls++; return okFetch('v2.1.0', 'https://github.com/jaxonashton/GPG-for-Gmail/releases/tag/v2.1.0')(...a); };
   const first = await checkForUpdate({ store, fetchFn, currentVersion: '2.0.0', now: 1000 });
   assert.equal(first.available, true);
   assert.equal(first.version, '2.1.0');

@@ -7,7 +7,7 @@
 <p align="center">
   Safari extension that decrypts PGP-encrypted messages in Gmail.<br>
   <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/">Website</a> ·
-  <a href="https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/latest">Download</a> ·
+  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -38,7 +38,7 @@ It only decrypts. It can't encrypt or sign.
 
 ## Download
 
-Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-For-Gmail.safariextension/releases/latest). It runs on Apple silicon and Intel Macs.
+Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). It runs on Apple silicon and Intel Macs.
 
 1. Unzip it and drag **GPGmail.app** into your **Applications** folder.
 2. GPGmail isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:

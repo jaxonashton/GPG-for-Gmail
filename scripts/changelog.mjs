@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 
 const TYPES = ['New', 'Improved', 'Fixed'];
 const FILE = 'CHANGELOG.md';
-const REPO = 'https://github.com/jaxonashton/GPG-For-Gmail.safariextension';
+const REPO = 'https://github.com/jaxonashton/GPG-for-Gmail';
 const SITE = 'https://jaxonashton.github.io/apps';
 const MARKER = /<!-- changelog:through ([0-9a-f]+) -->/;
 

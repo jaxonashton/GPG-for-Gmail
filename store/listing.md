@@ -94,7 +94,7 @@ Read the three statements about selling, transferring and using data before you 
 `reviewer-test-key.asc` is a throwaway key made for this purpose. It's public on purpose and protects nothing.
 
 ```text
-Test files: https://github.com/jaxonashton/GPG-For-Gmail.safariextension/tree/master/store
+Test files: https://github.com/jaxonashton/GPG-for-Gmail/tree/master/store
 1. Click the extension's toolbar icon. Paste all of reviewer-test-key.asc into "Armored private key" and save.
 2. Email the contents of reviewer-test-message.txt to a Gmail account as plain text.
 3. Open that email in Gmail and click Decrypt (bottom right).
