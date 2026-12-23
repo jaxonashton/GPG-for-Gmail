@@ -14,6 +14,8 @@
 
 > **This is an updated fork for Safari 27 and later.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
+**Status:** public release for Chrome, public beta for Safari and Firefox.
+
 **Tested on:** Safari 27.2, macOS 27.2 (Apple silicon).
 
 ### Changes from the original
