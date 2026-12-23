@@ -5,9 +5,10 @@
 <h1 align="center">GPG for Gmail</h1>
 
 <p align="center">
-  Safari extension that decrypts PGP-encrypted messages in Gmail.<br>
+  Browser extension for Chrome and Safari that decrypts PGP-encrypted messages in Gmail.<br>
   <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/">Website</a> ·
-  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download</a> ·
+  <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
+  <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -38,6 +39,14 @@ It only decrypts. It can't encrypt or sign.
 
 ## Download
 
+### Chrome
+
+[Add GPG for Gmail to Chrome](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) from the Chrome Web Store, then [add your key](#add-your-key). It needs Chrome 120 or later. Chrome installs updates for you.
+
+Edge, Brave and other Chromium browsers can usually install from the same page, but it hasn't been tested in them.
+
+### Safari
+
 Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). It runs on Apple silicon and Intel Macs.
 
 1. Unzip it and drag **GPGmail.app** into your **Applications** folder.
@@ -49,9 +58,9 @@ Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonasht
      ```
 3. Open GPGmail.app once so Safari finds the extension, then follow [Turn it on in Safari](#turn-it-on-in-safari).
 
-Prefer to build it yourself? See the next section.
+Prefer to build it yourself? See the next sections.
 
-## Build it
+## Build it for Safari
 
 You need [Node.js](https://nodejs.org) and the Xcode **Command Line Tools** (`xcode-select --install`). The full Xcode app isn't required.
 
@@ -72,9 +81,11 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 
-## Chrome, Edge, Brave and other Chromium browsers
+## Build it for Chrome
 
-This build is new. It has been tested on live Gmail in Chrome 159, but not in other Chromium browsers. It needs version 120 or later and [Node.js](https://nodejs.org) to build, and works without the Mac app.
+Most people should [install it from the Chrome Web Store](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn). Build it yourself if you want to change the code.
+
+It has been tested on live Gmail in Chrome 159, but not in other Chromium browsers. You need [Node.js](https://nodejs.org) to build it, but not the Mac app.
 
 ```bash
 npm install
@@ -87,11 +98,11 @@ npm run chromium
 
 After changing code, run `npm run chromium` again, then click the reload arrow on GPG for Gmail's card in `chrome://extensions`. The same build also makes `build/GPG-for-Gmail-chromium-<version>.zip` for sharing.
 
-If you don't save your passphrase, this build keeps your key unlocked in memory until an hour passes without use or you quit the browser.
+If you don't save your passphrase, the Chrome version keeps your key unlocked in memory until an hour passes without use or you quit the browser.
 
-This build doesn't check GitHub for updates.
+It doesn't check GitHub for updates.
 
-## Firefox
+## Build it for Firefox
 
 This build is new. It has been tested on live Gmail in Firefox 162, but not in other Gecko-based browsers such as Waterfox, LibreWolf or Zen. It needs version 140 or later and [Node.js](https://nodejs.org) to build.
 

@@ -10,7 +10,7 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ### New
 
-- A version for Chrome and other Chromium browsers, built from source for now.
+- A version for Chrome and other Chromium browsers, now in the [Chrome Web Store](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn).
 - A version for Firefox 140 and later, built from source for now.
 
 ### Improved
