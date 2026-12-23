@@ -147,6 +147,10 @@ The Safari 27+ port (everything outside `legacy/`) is licensed under the [GNU Le
 
 The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was published without a license, so the LGPL does not apply to it. It is kept here unchanged for reference.
 
+## Report a problem
+
+[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jaxonashton.github.io/apps/contact/).
+
 ## Trademarks
 
 Gmail is a trademark of Google LLC. This project is not affiliated with or endorsed by Google.

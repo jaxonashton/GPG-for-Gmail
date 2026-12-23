@@ -1,0 +1,68 @@
+name: Report a problem
+description: Something isn't working in GPG for Gmail
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public. Never post a private key, a passphrase or decrypted email.** Check screenshots for names, addresses and message text too.
+
+        Found a security problem? Please use the [contact page](https://jaxonashton.github.io/apps/contact/) instead.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you post
+      options:
+        - label: This report has no private keys, passphrases or decrypted email in it.
+          required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: error
+    attributes:
+      label: Error message
+      description: The exact wording, if you saw one.
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Safari
+        - Chrome
+        - Edge
+        - Brave
+        - Other (say which below)
+    validations:
+      required: true
+  - type: input
+    id: browser-version
+    attributes:
+      label: Browser version
+      placeholder: For example, Safari 27.2
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: For example, macOS 27.2 or Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: GPG for Gmail version
+      description: Shown in your browser's extension settings.
+      placeholder: For example, 2.0.1
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: For example, the app that encrypted the message, or whether it happens with every email.

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private question
+    url: https://jaxonashton.github.io/apps/contact/
+    about: Issues are public. Use the contact page for anything you'd rather not post here, including security problems. Never send private keys or passphrases.
