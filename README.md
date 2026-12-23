@@ -2,7 +2,7 @@
   <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/"><img src="https://jaxonashton.github.io/apps/gpg-for-gmail/img/icon.png" alt="GPG for Gmail icon" width="128" height="128"></a>
 </p>
 
-<h1 align="center">GPGmail for Safari 27+</h1>
+<h1 align="center">GPG for Gmail</h1>
 
 <p align="center">
   Safari extension that decrypts PGP-encrypted messages in Gmail.<br>
@@ -28,7 +28,7 @@
 
 ## What it does
 
-Open an email in Gmail and click the blue **Decrypt** button in the bottom-right corner. GPGmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
+Open an email in Gmail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
 
 - **Your private key never touches Gmail's page.** It lives in the extension's background script. The page sends ciphertext in and gets plaintext back.
 - **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside Gmail.
@@ -83,11 +83,13 @@ npm run chromium
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the `build/chromium` folder.
-3. Reload Gmail. The GPGmail toolbar button opens its settings, where you add your key.
+3. Reload Gmail. The GPG for Gmail toolbar button opens its settings, where you add your key.
 
-After changing code, run `npm run chromium` again, then click the reload arrow on GPGmail's card in `chrome://extensions`. The same build also makes `build/GPGmail-chromium-<version>.zip` for sharing.
+After changing code, run `npm run chromium` again, then click the reload arrow on GPG for Gmail's card in `chrome://extensions`. The same build also makes `build/GPG-for-Gmail-chromium-<version>.zip` for sharing.
 
 If you don't save your passphrase, this build keeps your key unlocked in memory until an hour passes without use or you quit the browser.
+
+This build doesn't check GitHub for updates.
 
 ## Add your key
 
@@ -97,7 +99,7 @@ Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click 
 gpg --export-secret-key -a "Your Name" | pbcopy
 ```
 
-Saving the passphrase is optional. If you don't save it, GPGmail asks for it the first time you decrypt and keeps it only in memory.
+Saving the passphrase is optional. If you don't save it, GPG for Gmail asks for it the first time you decrypt and keeps it only in memory.
 
 ## Development
 
@@ -144,3 +146,7 @@ Changelog-Fixed: ...
 The Safari 27+ port (everything outside `legacy/`) is licensed under the [GNU Lesser General Public License v3.0 or later](COPYING.LESSER) (LGPL-3.0-or-later). The LGPL builds on the [GNU GPL v3](COPYING), so both texts are included. openpgp.js, which this extension bundles, is also LGPL-3.0-or-later.
 
 The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was published without a license, so the LGPL does not apply to it. It is kept here unchanged for reference.
+
+## Trademarks
+
+Gmail is a trademark of Google LLC. This project is not affiliated with or endorsed by Google.

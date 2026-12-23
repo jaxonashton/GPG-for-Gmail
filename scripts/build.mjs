@@ -24,8 +24,13 @@ const options = {
   bundle: true,
   format: 'iife',
   target: [chromium ? 'chrome120' : 'safari16'],
-  define: { __CHROMIUM__: String(chromium), __PREVIEW__: String(preview) },
+  // Read these directly where they're used, not through a shared constant, or
+  // esbuild can't leave the switched-off code out of the Chromium package.
+  // __PREVIEW__ covers encrypting, signing, files, PGP/MIME, public keys and
+  // signature checks.
+  define: { 'globalThis.__CHROMIUM__': String(chromium), 'globalThis.__PREVIEW__': String(preview) },
   minify: false,
+  minifySyntax: chromium, // drops switched-off code from the store package
   legalComments: 'linked',
   logLevel: 'info',
 };
@@ -45,8 +50,12 @@ async function buildChromium() {
 
   const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
   manifest.minimum_chrome_version = '120';
-  manifest.action = { default_title: 'GPGmail settings' }; // toolbar button, opens settings
-  if (preview) manifest.name = 'GPGmail (test build)';
+  // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
+  manifest.name = 'GPG for Gmail\u2122';
+  manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122. Your private key stays on your computer.';
+  delete manifest.host_permissions; // only used by Safari's update check
+  manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
+  if (preview) manifest.name = 'GPG for Gmail\u2122 (test build)';
   writeFileSync(`${CHROMIUM_DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
@@ -70,7 +79,7 @@ async function buildChromium() {
     return;
   }
 
-  const zip = `GPGmail-chromium-${manifest.version}.zip`;
+  const zip = `GPG-for-Gmail-chromium-${manifest.version}.zip`;
   rmSync(`build/${zip}`, { force: true });
   execFileSync('zip', ['-rqX', `../${zip}`, '.', '-x', '*.DS_Store'], { cwd: CHROMIUM_DIR });
   console.log(`Built ${CHROMIUM_DIR} and build/${zip}`);

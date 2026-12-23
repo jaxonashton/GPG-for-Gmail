@@ -1,12 +1,13 @@
 // Runs on the extension's own pages: shows a "new version available" notice,
 // and swaps in the parts about unfinished features in preview builds.
-import { isPreview, send } from './browser-api.js';
+import { send } from './browser-api.js';
 
-if (isPreview) {
+if (globalThis.__PREVIEW__) {
   for (const el of document.querySelectorAll('[data-preview]')) el.hidden = el.dataset.preview === 'off';
 }
 
-const el = document.getElementById('update');
+// Chromium browsers get updates from the store instead.
+const el = globalThis.__CHROMIUM__ ? null : document.getElementById('update');
 if (el) {
   send({ type: 'checkUpdate' }).then((res) => {
     if (!res || !res.available) return;
@@ -15,7 +16,7 @@ if (el) {
     link.href = res.url;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = `GPGmail ${res.version} is available. Download it`;
+    link.textContent = `GPG for Gmail ${res.version} is available. Download it`;
     el.append(link);
     el.hidden = false;
   }).catch(() => {});

@@ -1,7 +1,7 @@
 // Runs in the extension's background, away from the Gmail page. The private
 // key never leaves here: the page sends ciphertext in and gets plaintext back.
 import * as openpgp from 'openpgp';
-import { api, isChromium, isPreview } from './browser-api.js';
+import { api } from './browser-api.js';
 import {
   decryptArmored, describeKey, unlockKey,
   readPublicKeys, describePublicKey, keyEmails, pickRecipientKeys, encryptText, signText,
@@ -14,7 +14,7 @@ import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
-const session = sessionKey(isChromium ? api.storage.session : undefined);
+const session = sessionKey(globalThis.__CHROMIUM__ ? api.storage.session : undefined);
 
 async function getSettings() {
   return api.storage.local.get(['privateKey', 'passphrase']);
@@ -31,7 +31,7 @@ async function getDecryptionKey(passphrase) {
   // Only a typed passphrase is worth keeping: otherwise the key unlocks by itself.
   if (!kept && passphrase && !settings.passphrase) await session.save(key.armor());
   // Chromium reads the key back each time, so the idle limit always applies.
-  if (!isChromium) unlockedKey = key;
+  if (!globalThis.__CHROMIUM__) unlockedKey = key;
   return key;
 }
 
@@ -50,7 +50,7 @@ async function getVerificationKeys() {
 
 async function handleDecrypt({ armored, passphrase }) {
   const key = await getDecryptionKey(passphrase);
-  if (!isPreview) return { plaintext: await decryptArmored(armored, key) };
+  if (!globalThis.__PREVIEW__) return { plaintext: await decryptArmored(armored, key) };
   const { data, signature } = await decryptMessage({ armored }, key, await getVerificationKeys());
   return { plaintext: data, signature };
 }
@@ -176,7 +176,7 @@ async function handleSign({ text, passphrase }) {
 
 const handlers = {
   decrypt: handleDecrypt,
-  ...(isPreview && {
+  ...(globalThis.__PREVIEW__ && {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,
     decryptAny: handleDecryptAny,
@@ -189,10 +189,13 @@ const handlers = {
   getKeyInfo: handleGetKeyInfo,
   removeKey: handleRemoveKey,
   forgetPassphrase: async () => { await forgetUnlockedKey(); return {}; },
-  checkUpdate: () => checkForUpdate({
-    store: api.storage.local,
-    fetchFn: (...args) => fetch(...args),
-    currentVersion: api.runtime.getManifest().version,
+  // Chromium browsers get updates from the store, so that build never contacts GitHub.
+  ...(!globalThis.__CHROMIUM__ && {
+    checkUpdate: () => checkForUpdate({
+      store: api.storage.local,
+      fetchFn: (...args) => fetch(...args),
+      currentVersion: api.runtime.getManifest().version,
+    }),
   }),
   openOptions: async () => { await api.runtime.openOptionsPage(); return {}; },
 };

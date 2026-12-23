@@ -5,7 +5,7 @@
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
 // page text instead, so it doesn't care how Gmail lays out its HTML.
-import { isChromium, isPreview, send } from './browser-api.js';
+import { send } from './browser-api.js';
 import { toBase64, fromBase64 } from './bytes.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
@@ -83,7 +83,7 @@ document.addEventListener('focusin', (e) => {
   if (body && !body.closest(`#${HOST_ID}`)) lastBody = body;
 }, true);
 
-if (isPreview) {
+if (globalThis.__PREVIEW__) {
   setInterval(() => {
     if (lastBody && !lastBody.isConnected) lastBody = null;
     composeFab.hidden = !(lastBody && lastBody.offsetParent !== null);
@@ -154,8 +154,8 @@ function setSubject(input, value) {
 async function showProtectError(error) {
   if (error.code === 'MISSING_KEYS' || error.code === 'NO_KEY') {
     const detail = error.code === 'NO_KEY'
-      ? 'Add your private key in GPGmail settings first.'
-      : `${error.message}. Add their public keys in GPGmail settings.`;
+      ? 'Add your private key in GPG for Gmail settings first.'
+      : `${error.message}. Add their public keys in GPG for Gmail settings.`;
     if (await confirm('Cannot continue', detail, 'Open settings')) await send({ type: 'openOptions' });
   } else {
     await showMessage('Could not protect the message', error.message);
@@ -328,8 +328,8 @@ function findEncryptedElements() {
 
 async function decryptPage() {
   const elements = findEncryptedElements();
-  const attachments = isPreview ? findMimeAttachments() : [];
-  if (!isPreview && elements.length === 0) {
+  const attachments = globalThis.__PREVIEW__ ? findMimeAttachments() : [];
+  if (!globalThis.__PREVIEW__ && elements.length === 0) {
     await showMessage('Nothing to decrypt', 'Open an email that contains a PGP message, then click Decrypt.');
     return;
   }
@@ -354,7 +354,7 @@ async function decryptPage() {
           res = await send({ type: 'decrypt', armored, passphrase });
         }
         if (res.error && res.error.code === 'NO_KEY') {
-          if (await confirm('No key yet', 'Add your private key in GPGmail settings first.', 'Open settings')) {
+          if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
             await send({ type: 'openOptions' });
           }
           return;
@@ -397,7 +397,7 @@ async function decryptAttachment(attachment, state) {
     data = toBase64(new Uint8Array(await res.arrayBuffer()));
   } catch (err) {
     const choose = await confirm('Could not fetch the attachment',
-      `GPGmail could not download ${attachment.name} from Gmail by itself (${err.message}). Download it yourself and choose the file instead.`,
+      `GPG for Gmail could not download ${attachment.name} from Gmail by itself (${err.message}). Download it yourself and choose the file instead.`,
       'Choose file\u2026');
     if (choose) await decryptFileFlow(state);
     return true;
@@ -408,7 +408,7 @@ async function decryptAttachment(attachment, state) {
 async function decryptFileFlow(state) {
   const file = await askForFile();
   if (!file) return;
-  if (isChromium && file.size > MAX_CHROMIUM_FILE_BYTES) {
+  if (globalThis.__CHROMIUM__ && file.size > MAX_CHROMIUM_FILE_BYTES) {
     await showMessage('File too large', 'This browser can only decrypt files up to 45 MB.');
     return;
   }
@@ -421,7 +421,7 @@ async function decryptData(data, name, state) {
   if (res === null) return false;
   if (res.error) {
     if (res.error.code === 'NO_KEY') {
-      if (await confirm('No key yet', 'Add your private key in GPGmail settings first.', 'Open settings')) {
+      if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
         await send({ type: 'openOptions' });
       }
     } else {
@@ -599,7 +599,7 @@ function resultBox(res) {
   box.style.cssText = 'border-left:3px solid ' + (res.error ? '#c5221f' : '#1e8e3e') + ';padding:4px 0 4px 12px;margin:4px 0;';
   const label = document.createElement('div');
   label.style.cssText = 'font:600 12px system-ui,sans-serif;margin-bottom:6px;color:' + (res.error ? '#c5221f' : '#1e8e3e');
-  label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPGmail${res.signature ? `.${signatureNote(res.signature)}` : ''}`;
+  label.textContent = res.error ? `Could not decrypt: ${res.error.message}` : `Decrypted with GPG for Gmail${res.signature ? `.${signatureNote(res.signature)}` : ''}`;
   box.appendChild(label);
   if (!res.error) {
     const pre = document.createElement('pre');
