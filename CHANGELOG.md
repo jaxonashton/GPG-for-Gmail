@@ -4,13 +4,14 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through 1538e80e6dab896b19e679a04946f614c8f404e5 -->
+<!-- changelog:through 47370eeb732e18809fefe594c4f29fbdbb38b1d3 -->
 
 ## Unreleased
 
 ### New
 
 - A version for Chrome and other Chromium browsers, built from source for now.
+- A version for Firefox 140 and later, built from source for now.
 
 ### Improved
 
