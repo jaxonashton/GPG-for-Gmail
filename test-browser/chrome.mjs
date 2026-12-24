@@ -5,35 +5,9 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import * as openpgp from 'openpgp';
+import { CSP, HOST_ID, PASS, me, pageFor } from './pages.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PASS = 'test-pass-1';
-const HOST_ID = 'gpgmail-ui-host';
-
-const me = await openpgp.generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'me', email: 'me@example.com' }], passphrase: PASS, format: 'armored' });
-const armored = await openpgp.encrypt({
-  message: await openpgp.createMessage({ text: 'Secret one <script>window.pwned=1</script>' }),
-  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
-});
-const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
-const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-const pages = {
-  // Page -> same-site frame -> srcdoc frame that holds the email.
-  '/mail/': '<!doctype html><body>Inbox<iframe src="/app/mail" width=900 height=600></iframe>',
-  '/app/mail': `<!doctype html><body>List<iframe srcdoc="${escape(`<!doctype html><body>${email}`)}" width=800 height=500></iframe>`,
-  // How the real page did it on 2026-12-23: the email is in a frame from another
-  // site, as tall as the email. Here it's far taller than the window.
-  '/real': '<!doctype html><body>Inbox<iframe src="/real-app" width=900 height=600></iframe>',
-  '/real-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message" width=800 height=4000></iframe><iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message?2" width=800 height=4000></iframe>',
-  '/message': `<!doctype html><style>.fold{display:none}</style><body><div class="mail-message-defaults">${email}<div style="height:3000px"></div></div>`,
-  '/real-folded': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/folded" width=800 height=600></iframe>',
-  '/folded': `<!doctype html><style>.fold{display:none}</style><body><blockquote class="fold">${email}</blockquote>`,
-  '/photos/': '<!doctype html><body>Photos',
-  '/direct': `<!doctype html><body>${email}`,
-  '/plain': '<!doctype html><body>Just a normal email',
-};
-const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -90,7 +64,7 @@ const intercept = async (sessionId) => {
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== sessionId) return;
     const { pathname } = new URL(m.params.request.url);
-    const body = pages[pathname] || pages[pathname.replace('/mail/', '/')] || '';
+    const body = pageFor(pathname);
     cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }, { name: 'content-security-policy', value: CSP }], body: Buffer.from(body).toString('base64') }, sessionId);
   });
   await cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
