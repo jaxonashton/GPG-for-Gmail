@@ -84,10 +84,11 @@ async function buildForStore() {
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
   reword('welcome.html', [[
-    'In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong> and allow it on your email service\'s site.',
+    'In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong>. Then open your email, click the padlock in Safari\'s toolbar and choose <strong>Always Allow on This Website</strong>. Do this for each email service, then reload its tab.',
     'If your email is already open, reload its tab.',
   ]]);
   reword('options.html', [
+    ['  <p class="hint">No Decrypt button? Safari also has to allow each site. Open your email, click the padlock in Safari\'s toolbar, choose <strong>Always Allow on This Website</strong>, then reload the tab.</p>\n', ''],
     ['keeps it in memory until Safari unloads the extension.',
       'keeps your key unlocked in memory. It asks again after an hour without use, or when you restart the browser.'],
     ['Copy it with: <code>gpg --export-secret-key -a "Your Name" | pbcopy</code>',
