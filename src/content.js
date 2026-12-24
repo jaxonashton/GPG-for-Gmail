@@ -1,6 +1,9 @@
-// Runs on mail.google.com. Adds a floating "Decrypt" button. When clicked, it
-// finds PGP messages on the page, asks the background to decrypt them, and
-// shows the plaintext in place of the ciphertext.
+// Runs on mail.google.com and www.icloud.com. Adds a floating "Decrypt" button.
+// When clicked, it finds PGP messages on the page, asks the background to
+// decrypt them, and shows the plaintext in place of the ciphertext.
+//
+// On iCloud it runs in every frame, because the open email can sit in a frame
+// of its own. Each frame shows the button only if it has a PGP message.
 //
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
@@ -11,6 +14,9 @@ import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
+// Frames without their own address have no hostname, so test for Gmail, which
+// only ever runs this in the main page, and treat the rest as iCloud.
+const IS_GMAIL = location.hostname === 'mail.google.com';
 
 const host = document.createElement('div');
 host.id = HOST_ID;
@@ -64,9 +70,24 @@ composeFab.addEventListener('click', () => protectCompose().catch((err) => showM
 function mount() {
   if (!document.getElementById(HOST_ID)) document.body.appendChild(host);
 }
-mount();
-// Gmail rebuilds large parts of the page; put the button back if it is removed.
-new MutationObserver(mount).observe(document.body, { childList: true });
+// Both sites rebuild large parts of the page; put the button back if it is removed.
+if (IS_GMAIL) {
+  mount();
+  new MutationObserver(mount).observe(document.body, { childList: true });
+} else {
+  let timer = null;
+  const update = () => {
+    timer = null;
+    if (!document.body) return;
+    mount();
+    const hidden = findEncryptedElements().length === 0;
+    if (fab.hidden !== hidden) fab.hidden = hidden;
+  };
+  new MutationObserver(() => {
+    if (timer === null) timer = setTimeout(update, 250);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  update();
+}
 
 // ---- Writing: encrypt and sign the message being composed ----
 //
@@ -83,7 +104,7 @@ document.addEventListener('focusin', (e) => {
   if (body && !body.closest(`#${HOST_ID}`)) lastBody = body;
 }, true);
 
-if (globalThis.__PREVIEW__) {
+if (globalThis.__PREVIEW__ && IS_GMAIL) {
   setInterval(() => {
     if (lastBody && !lastBody.isConnected) lastBody = null;
     composeFab.hidden = !(lastBody && lastBody.offsetParent !== null);
@@ -314,6 +335,8 @@ function askComposeOptions(detected, hasSubject) {
 
 // The smallest elements that each contain a whole PGP message.
 function findEncryptedElements() {
+  // Quick exit: most pages and frames have no PGP text at all.
+  if (!document.body.textContent.includes(BEGIN_MARKER)) return [];
   const all = document.body.querySelectorAll('div, pre, td, blockquote, span, p');
   const hits = [];
   for (const el of all) {
