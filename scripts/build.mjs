@@ -21,6 +21,7 @@ const options = {
     content: 'src/content.js',
     options: 'src/options.js',
     banner: 'src/banner.js',
+    'services-form': 'src/services-form.js',
   },
   outdir: store ? `${STORE_DIR}/dist` : 'extension/dist',
   bundle: true,
@@ -64,9 +65,15 @@ async function buildForStore() {
       },
     };
   }
+  // Only Gmail is part of the install. The browser asks about the others when
+  // they're turned on, and src/services.js runs the content script there.
+  const [gmail, ...others] = manifest.content_scripts;
+  manifest.content_scripts = [gmail];
+  manifest.optional_host_permissions = others.flatMap((script) => script.matches);
+  manifest.permissions.push('scripting');
   // Google allows "for Gmail" with the trademark sign, but not names built from its marks.
   manifest.name = 'GPG for Gmail\u2122';
-  manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122. Your private key stays on your computer.';
+  manifest.description = 'Decrypt PGP-encrypted messages in Gmail\u2122 and iCloud Mail. Your private key stays on your computer.';
   delete manifest.host_permissions; // only used by Safari's update check
   manifest.action = { default_title: 'GPG for Gmail settings' }; // toolbar button, opens settings
   if (preview) manifest.name = 'GPG for Gmail\u2122 (test build)';
@@ -74,8 +81,8 @@ async function buildForStore() {
 
   // The pages are written for Safari on a Mac. Swap the parts that differ.
   reword('welcome.html', [[
-    'In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong> and allow it on <code>mail.google.com</code>.',
-    'If Gmail is already open, reload its tab.',
+    'In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong> and allow it on your email service\'s site.',
+    'If your email is already open, reload its tab.',
   ]]);
   reword('options.html', [
     ['keeps it in memory until Safari unloads the extension.',

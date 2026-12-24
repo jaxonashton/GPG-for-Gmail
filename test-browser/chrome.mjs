@@ -2,7 +2,7 @@
 // mock www.icloud.com and mail.google.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CSP, HOST_ID, PASS, me, pageFor } from './pages.mjs';
@@ -97,11 +97,34 @@ const dialog = async (page) => (await each(page, function () { return this.query
 const type = (page, text) => each(page, function (t) { const i = this.querySelector('input[type=password]'); if (i) i.value = t; }, text);
 
 try {
-  const { id: ext } = await cdp('Extensions.loadUnpacked', { path: resolve('build/chromium') });
+  // Nothing can click Chrome's permission prompt here, so this copy already has
+  // the access that people grant when they turn a service on.
+  const copy = join(profile, 'extension-under-test');
+  cpSync('build/chromium', copy, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'));
+  manifest.host_permissions = manifest.optional_host_permissions;
+  delete manifest.optional_host_permissions;
+  writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
+  const { id: ext } = await cdp('Extensions.loadUnpacked', { path: copy });
   const options = await open(`chrome-extension://${ext}/options.html`);
   await until('settings', () => options.evaluate("document.getElementById('current').textContent.includes('No key saved')"));
   await options.evaluate(`document.getElementById('key').value=${JSON.stringify(me.privateKey)};document.querySelector('#form button').click()`);
   check('settings page saves a key', await until('save', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')")));
+
+  // Chrome turns an extension off after an update that adds to this list.
+  const built = readFileSync('build/chromium/manifest.json', 'utf8');
+  const warnings = await options.evaluate(`chrome.management.getPermissionWarningsByManifest(${JSON.stringify(built)})`);
+  check('installing or updating only asks for Gmail', warnings.length === 1 && warnings[0].includes('mail.google.com'), JSON.stringify(warnings));
+  const ticked = () => options.evaluate("[...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join()");
+  check('Gmail starts on and iCloud Mail off', (await until('services', ticked)) === 'gmail:true,icloud:false', await ticked());
+  const tick = (name) => cdp('Runtime.evaluate', { expression: `document.querySelector('#services input[name=${name}]').click()`, userGesture: true }, options.sessionId);
+  const status = (words) => until(words, () => options.evaluate(`document.getElementById('services-status').textContent.includes(${JSON.stringify(words)})`));
+  const early = await open('https://www.icloud.com/mail/', mock);
+  await until('early page', async () => (await early.evaluate('document.body.innerText')).includes('Inbox'));
+  await new Promise((r) => setTimeout(r, 500));
+  check('nothing runs on iCloud until it is turned on', (await roots(early)).length === 0);
+  await tick('icloud');
+  check('iCloud Mail can be turned on beside Gmail', await status('iCloud Mail is on') && (await ticked()) === 'gmail:true,icloud:true', await ticked());
 
   const mail = await open('https://www.icloud.com/mail/', mock);
   await until('button', async () => (await buttons(mail)).includes(true));
@@ -178,6 +201,24 @@ try {
   await until('gmail frames', async () => (await gmailFrames.evaluate(inner)).includes('Hi there'));
   await until('gmail frames button', async () => (await buttons(gmailFrames)).length > 0);
   check('Gmail still runs in the main page only', (await buttons(gmailFrames)).length === 1);
+
+  await tick('gmail');
+  check('turning Gmail off hides its button at once', await status('Gmail is off') && await until('gmail off', async () => !(await buttons(gmailPlain)).includes(true)));
+  check('iCloud Mail stays on', (await buttons(plain)).includes(true));
+  await tick('gmail');
+  check('and on again', await until('gmail on', async () => (await buttons(gmailPlain)).includes(true)));
+  await tick('icloud');
+  await status('iCloud Mail is off');
+  const later = await open('https://www.icloud.com/mail/', mock);
+  await until('later page', async () => (await later.evaluate('document.body.innerText')).includes('Inbox'));
+  await new Promise((r) => setTimeout(r, 500));
+  check('nothing runs on iCloud after turning it off', (await roots(later)).length === 0);
+  for (const name of process.env.SHOTS ? ['welcome', 'options'] : []) {
+    const page = await open(`chrome-extension://${ext}/${name}.html`);
+    await until(name, () => page.evaluate("document.querySelectorAll('#services input').length > 0"));
+    const { data } = await cdp('Page.captureScreenshot', { format: 'png' }, page.sessionId);
+    writeFileSync(join(process.env.SHOTS, `${name}.png`), data, 'base64');
+  }
 } catch (err) { failed++; console.log('FAIL', err.message); }
 clearTimeout(timeout);
 const gone = new Promise((r) => chrome.once('exit', r));

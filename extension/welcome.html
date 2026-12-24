@@ -11,6 +11,9 @@
     code { background: rgba(127,127,127,.15); padding: 1px 4px; border-radius: 3px; }
     a.button { display: inline-block; margin-top: 12px; padding: 8px 16px; border-radius: 6px; background: #1a73e8; color: #fff; text-decoration: none; font-weight: 600; }
     .legal { font-size: 12px; color: #777; margin-top: 28px; }
+    #services label { display: block; margin: 6px 0; }
+    #services-status { margin: 0; font-size: 13px; }
+    .ok { color: #1e8e3e; } .error { color: #c5221f; }
     #update { background: rgba(26,115,232,.12); padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
     #update a { font-weight: 600; }
   </style>
@@ -18,16 +21,21 @@
 <body>
   <div id="update" hidden></div>
   <h1>GPG for Gmail is installed</h1>
-  <p>It decrypts PGP-encrypted messages in Gmail. To finish setting up:</p>
+  <p>It decrypts PGP-encrypted messages in Gmail and iCloud Mail. To finish setting up:</p>
   <ol>
-    <li>In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong> and allow it on <code>mail.google.com</code>.</li>
+    <li>Tick every email service you use:
+      <div id="services"></div>
+      <p id="services-status"></p>
+    </li>
+    <li>In <strong>Safari → Settings → Extensions</strong>, tick <strong>GPGmail</strong> and allow it on your email service's site.</li>
     <li>Add your armored private key in the settings page (button below).</li>
-    <li>Open an email in Gmail and click the blue <strong>Decrypt</strong> button in the bottom-right corner.</li>
+    <li>Open an encrypted email and click the blue <strong>Decrypt</strong> button in the bottom-right corner.</li>
   </ol>
   <p data-preview="off">It only decrypts. It can't encrypt or sign.</p>
   <p data-preview="on" hidden>You can also encrypt and sign: click inside a message you're writing, then use the <strong>Encrypt / Sign</strong> button. Add your recipients' public keys in settings first. For PGP/MIME emails or encrypted files, use <strong>Decrypt</strong> and choose the file.</p>
   <a class="button" href="options.html">Add your key</a>
-  <p class="legal">Gmail is a trademark of Google LLC. This extension is not affiliated with or endorsed by Google.</p>
+  <p class="legal">Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This extension is not affiliated with or endorsed by Google or Apple.</p>
+  <script src="dist/services-form.js"></script>
   <script src="dist/banner.js"></script>
 </body>
 </html>

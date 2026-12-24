@@ -7,6 +7,8 @@
     :root { color-scheme: light dark; }
     body { font: 14px -apple-system, system-ui, sans-serif; max-width: 560px; margin: 24px auto; padding: 0 16px; }
     h1 { font-size: 20px; }
+    h2 { font-size: 16px; margin: 24px 0 8px; }
+    #services label { margin: 8px 0; }
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
     label.inline { font-weight: normal; display: flex; gap: 6px; align-items: center; }
     textarea, input[type=password] { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
@@ -24,6 +26,12 @@
 <body>
   <div id="update" hidden></div>
   <h1>GPG for Gmail</h1>
+  <h2>Email services</h2>
+  <p class="hint">Tick every service you use. The Decrypt button appears only on these.</p>
+  <div id="services"></div>
+  <p id="services-status"></p>
+
+  <h2>Your key</h2>
   <div id="current">Loading…</div>
   <button id="remove" type="button" hidden>Remove saved key</button>
 
@@ -56,6 +64,7 @@
   <p id="pubstatus"></p>
   </div>
   <script src="dist/options.js"></script>
+  <script src="dist/services-form.js"></script>
   <script src="dist/banner.js"></script>
 </body>
 </html>

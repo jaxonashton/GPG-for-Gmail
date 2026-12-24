@@ -11,6 +11,7 @@
 // page text instead, so it doesn't care how Gmail lays out its HTML.
 import { api, send } from './browser-api.js';
 import { toBase64, fromBase64 } from './bytes.js';
+import { watchService } from './services.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
@@ -60,7 +61,7 @@ shadow.innerHTML = `
     .buttons button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
   </style>
   <button class="fab compose" type="button" hidden>🔒 Encrypt / Sign</button>
-  <button class="fab decrypt" type="button">🔓 Decrypt</button>
+  <button class="fab decrypt" type="button" hidden>🔓 Decrypt</button>
 `;
 const fab = shadow.querySelector('.fab.decrypt');
 const composeFab = shadow.querySelector('.fab.compose');
@@ -76,7 +77,9 @@ function mount() {
   if (!document.getElementById(HOST_ID)) document.body.appendChild(host);
 }
 // Both sites rebuild large parts of the page; put the button back if it is removed.
+let isOn = false; // people choose their email services in settings
 if (IS_GMAIL) {
+  watchService('gmail', (on) => { isOn = on; fab.hidden = !on; });
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true });
 } else if (IS_TOP) {
@@ -84,9 +87,9 @@ if (IS_GMAIL) {
   // them without loading a new page.
   const update = () => {
     mount();
-    fab.hidden = !/^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
+    fab.hidden = !isOn || !/^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
   };
-  update();
+  watchService('icloud', (on) => { isOn = on; update(); });
   setInterval(update, 1000);
 }
 
@@ -108,7 +111,7 @@ document.addEventListener('focusin', (e) => {
 if (globalThis.__PREVIEW__ && IS_GMAIL) {
   setInterval(() => {
     if (lastBody && !lastBody.isConnected) lastBody = null;
-    composeFab.hidden = !(lastBody && lastBody.offsetParent !== null);
+    composeFab.hidden = !(isOn && lastBody && lastBody.offsetParent !== null);
   }, 800);
 } else {
   composeFab.remove();

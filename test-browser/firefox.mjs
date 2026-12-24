@@ -39,6 +39,7 @@ const profile = join(dir, 'profile');
 execFileSync('mkdir', [profile]);
 writeFileSync(join(profile, 'user.js'), Object.entries({
   'marionette.port': marionettePort,
+  'security.notification_enable_delay': 0,
   'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': proxyPort,
   'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': proxyPort,
   'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false,
@@ -106,14 +107,39 @@ try {
   await cmd('Addon:Install', { path: resolve('build/firefox'), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
-    return { host: p.mozExtensionHostname, sites: ['https://mail.google.com/', 'https://www.icloud.com/', 'https://www-mail.icloud-sandbox.com/'].filter((u) => p.canAccessURI(Services.io.newURI(u))) };
+    return { host: p.mozExtensionHostname };
   }, ADDON_ID);
-  check('Firefox allows it on Gmail, iCloud and the email frames', info.sites.length === 3, info.sites.join());
+  const sites = () => inBrowser((addon) => {
+    const p = WebExtensionPolicy.getByID(addon);
+    return ['mail.google.com', 'www.icloud.com', 'www-mail.icloud-sandbox.com'].filter((h) => p.canAccessURI(Services.io.newURI(`https://${h}/`))).join();
+  }, ADDON_ID);
+  check('installs with access to Gmail only', (await sites()) === 'mail.google.com', await sites());
 
   await go(`moz-extension://${info.host}/options.html`);
   await has([], 'No key saved');
   await run((key) => { document.getElementById('key').value = key; document.querySelector('#form button').click(); }, me.privateKey);
   check('settings page saves a key', await has([], 'me@example.com'));
+
+  const ticked = () => run(() => [...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join());
+  const tick = async (name) => {
+    const { value } = await cmd('WebDriver:FindElement', { using: 'css selector', value: `#services input[name=${name}]` });
+    await cmd('WebDriver:ElementClick', { id: Object.values(value)[0] });
+  };
+  const answer = (which) => until('permission prompt', () => inBrowser((w) => {
+    const prompt = window.PopupNotifications.panel.querySelector('popupnotification');
+    if (window.PopupNotifications.panel.state !== 'open' || !prompt) return false;
+    prompt[w].click();
+    return true;
+  }, which));
+  check('Gmail starts on and iCloud Mail off', (await until('services', ticked)) === 'gmail:true,icloud:false', await ticked());
+  // The welcome page opened in front, and prompts wait for their own tab.
+  const { value: handle } = await cmd('WebDriver:GetWindowHandle');
+  await cmd('WebDriver:SwitchToWindow', { handle, focus: true });
+  await tick('icloud'); await answer('secondaryButton');
+  check('refusing access leaves iCloud Mail off', await has([], "access wasn't allowed") && (await ticked()) === 'gmail:true,icloud:false', await ticked());
+  await tick('icloud'); await answer('button');
+  check('allowing access turns it on beside Gmail', await has([], 'iCloud Mail is on') && (await ticked()) === 'gmail:true,icloud:true', await ticked());
+  check('access now covers iCloud and its email frames', (await sites()).split(',').length === 3, await sites());
 
   await go('https://www.icloud.com/mail/real');
   await until('button', async () => (await button())?.shown);
@@ -152,6 +178,14 @@ try {
   check('Gmail has the button in the same place', (await button()).corner === corner, (await button()).corner);
   await click('Decrypt');
   check('Gmail decrypts with the same key', await has([], 'Secret one'));
+
+  await go(`moz-extension://${info.host}/options.html`);
+  await until('services', ticked);
+  await tick('icloud');
+  check('turning iCloud Mail off gives its access back', await has([], 'iCloud Mail is off') && (await sites()) === 'mail.google.com', await sites());
+  await go('https://www.icloud.com/mail/plain');
+  await sleep(500);
+  check('nothing runs on iCloud any more', (await button()) === null);
 } catch (err) { failed++; console.log('FAIL', err.message); }
 clearTimeout(timeout);
 await Promise.race([cmd('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(3000)]);

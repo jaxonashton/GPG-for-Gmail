@@ -12,6 +12,7 @@ import { toBase64, fromBase64 } from './bytes.js';
 import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
+import { listServices, registerScripts, setService } from './services.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
 const session = sessionKey(globalThis.__STORE__ ? api.storage.session : undefined);
@@ -226,6 +227,8 @@ const handlers = {
       currentVersion: api.runtime.getManifest().version,
     }),
   }),
+  getServices: async () => ({ services: await listServices() }),
+  setService: async ({ id, on }) => { await setService(id, on); return {}; },
   openOptions: async () => { await api.runtime.openOptionsPage(); return {}; },
 };
 
@@ -248,6 +251,7 @@ function codedError(code, message) {
 
 // Open a welcome page the first time the extension is installed (not on updates).
 api.runtime.onInstalled.addListener((details) => {
+  registerScripts(); // an update clears them
   if (details.reason === 'install') {
     api.tabs.create({ url: api.runtime.getURL('welcome.html') });
   }
