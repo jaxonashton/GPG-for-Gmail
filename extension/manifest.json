@@ -15,7 +15,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www.icloud.com/*"],
+      "matches": ["https://www.icloud.com/*", "https://www-mail.icloud-sandbox.com/*"],
       "js": ["dist/content.js"],
       "run_at": "document_idle",
       "all_frames": true,

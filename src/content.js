@@ -2,8 +2,10 @@
 // When clicked, it finds PGP messages on the page, asks the background to
 // decrypt them, and shows the plaintext in place of the ciphertext.
 //
-// On iCloud it runs in every frame, because the open email can sit in a frame
-// of its own. Each frame shows the button only if it has a PGP message.
+// iCloud shows each email in its own frame, from www-mail.icloud-sandbox.com, so
+// there it runs in every frame and shows the button only where a PGP message is.
+// That frame is as tall as the email, so its bottom corner can be off screen:
+// the button goes at the top of the encrypted text instead.
 //
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
@@ -80,12 +82,20 @@ if (IS_GMAIL) {
     timer = null;
     if (!document.body) return;
     mount();
-    const hidden = findEncryptedElements().length === 0;
-    if (fab.hidden !== hidden) fab.hidden = hidden;
+    const [first] = findEncryptedElements();
+    fab.hidden = !first;
+    if (first) {
+      const top = Math.max(8, first.getBoundingClientRect().top + window.scrollY);
+      fab.style.cssText = `position:absolute;top:${top}px;bottom:auto`;
+    }
   };
   new MutationObserver(() => {
     if (timer === null) timer = setTimeout(update, 250);
-  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  }).observe(document.documentElement, {
+    childList: true, subtree: true, characterData: true,
+    attributeFilter: ['class'], // iCloud's "See more" only changes a class
+  });
+  window.addEventListener('resize', update);
   update();
 }
 
@@ -343,6 +353,8 @@ function findEncryptedElements() {
     if (el.closest(`#${HOST_ID}, [${DONE_ATTR}], [contenteditable="true"]`)) continue;
     const text = el.textContent;
     if (!text.includes(BEGIN_MARKER) || !text.includes(END_MARKER)) continue;
+    // iCloud folds quoted text away. It has no line breaks to read until it's shown.
+    if (!IS_GMAIL && el.getClientRects().length === 0) continue;
     hits.push(el);
   }
   // Drop any element that has a smaller hit inside it.
@@ -644,6 +656,11 @@ function openDialog(buildBody) {
     buildBody(dialog, close);
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(null); });
     backdrop.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
+    if (!IS_GMAIL) {
+      // Open beside the button: the middle of a tall frame can be off screen.
+      const top = Math.max(8, Math.min(fab.getBoundingClientRect().top, window.innerHeight - 220));
+      backdrop.style.cssText = `align-items:flex-start;padding-top:${top}px`;
+    }
     shadow.appendChild(backdrop);
     (dialog.querySelector('input') || dialog.querySelector('button.primary')).focus();
   });

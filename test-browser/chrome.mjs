@@ -22,6 +22,13 @@ const pages = {
   // Page -> same-site frame -> srcdoc frame that holds the email.
   '/mail/': '<!doctype html><body>Inbox<iframe src="/app/mail" width=900 height=600></iframe>',
   '/app/mail': `<!doctype html><body>List<iframe srcdoc="${escape(`<!doctype html><body>${email}`)}" width=800 height=500></iframe>`,
+  // How the real page did it on 2026-12-23: the email is in a frame from another
+  // site, as tall as the email. Here it's far taller than the window.
+  '/real': '<!doctype html><body>Inbox<iframe src="/real-app" width=900 height=600></iframe>',
+  '/real-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message" width=800 height=4000></iframe>',
+  '/message': `<!doctype html><style>.fold{display:none}</style><body><div class="mail-message-defaults">${email}<div style="height:3000px"></div></div>`,
+  '/real-folded': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/folded" width=800 height=600></iframe>',
+  '/folded': `<!doctype html><style>.fold{display:none}</style><body><blockquote class="fold">${email}</blockquote>`,
   '/direct': `<!doctype html><body>${email}`,
   '/plain': '<!doctype html><body>Just a normal email',
 };
@@ -63,9 +70,22 @@ async function open(url, setup) {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
     return r.result.value;
   };
-  return { sessionId, evaluate };
+  return { sessionId, evaluate, frames: frames.get(sessionId) || [] };
 }
+// Frames from another site run in their own process, with their own session.
+const frames = new Map();
 const mock = async (sessionId) => {
+  frames.set(sessionId, []);
+  listeners.push((m) => {
+    if (m.method !== 'Target.attachedToTarget' || m.sessionId !== sessionId) return;
+    const child = m.params.sessionId;
+    frames.get(sessionId).push(child);
+    intercept(child).catch(() => {}).then(() => cdp('Runtime.runIfWaitingForDebugger', {}, child)).catch(() => {});
+  });
+  await cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, sessionId);
+  await intercept(sessionId);
+};
+const intercept = async (sessionId) => {
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== sessionId) return;
     const body = pages[new URL(m.params.request.url).pathname] || '';
@@ -75,20 +95,22 @@ const mock = async (sessionId) => {
 };
 // Every frame's closed shadow root, reached through the debugger.
 async function roots(page) {
-  const { root } = await cdp('DOM.getDocument', { depth: -1, pierce: true }, page.sessionId);
   const found = [];
-  (function walk(n) {
-    if (n.attributes?.includes(HOST_ID)) found.push(...(n.shadowRoots || []));
-    if (n.contentDocument) walk(n.contentDocument);
-    (n.children || []).forEach(walk);
-  }(root));
+  for (const sessionId of [page.sessionId, ...page.frames]) {
+    const { root } = await cdp('DOM.getDocument', { depth: -1, pierce: true }, sessionId);
+    (function walk(n) {
+      if (n.attributes?.includes(HOST_ID)) found.push(...(n.shadowRoots || []).map((s) => ({ sessionId, nodeId: s.nodeId })));
+      if (n.contentDocument) walk(n.contentDocument);
+      (n.children || []).forEach(walk);
+    }(root));
+  }
   return found;
 }
 async function each(page, fn, ...args) {
   const out = [];
   for (const node of await roots(page)) {
-    const { object } = await cdp('DOM.resolveNode', { nodeId: node.nodeId }, page.sessionId);
-    const r = await cdp('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: fn.toString(), arguments: args.map((value) => ({ value })), returnByValue: true }, page.sessionId);
+    const { object } = await cdp('DOM.resolveNode', { nodeId: node.nodeId }, node.sessionId);
+    const r = await cdp('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: fn.toString(), arguments: args.map((value) => ({ value })), returnByValue: true }, node.sessionId);
     out.push(r.result.value);
   }
   return out;
@@ -122,6 +144,30 @@ try {
   check('button goes away when nothing is left to decrypt', true);
   const stored = await options.evaluate("chrome.storage.local.get().then(Object.keys)");
   check('passphrase is not saved', !stored.includes('passphrase'), stored.join());
+
+  const real = await open('https://www.icloud.com/real', mock);
+  await until('button in the email frame', async () => (await buttons(real)).includes(true));
+  check('real layout: the email is in another site\'s frame', real.frames.length === 1, String(real.frames.length));
+  check('real layout: one button', (await buttons(real)).filter(Boolean).length === 1);
+  const tops = (await each(real, function () { const b = this.querySelector('.fab.decrypt'); return b.hidden ? null : b.getBoundingClientRect().top; })).filter((t) => t !== null);
+  check('button is at the top of a long email', tops[0] >= 0 && tops[0] < 200, String(tops));
+  // Lock the key again, so the passphrase box has to open.
+  await options.evaluate("chrome.storage.session.clear()");
+  await click(real, 'Decrypt');
+  await until('real passphrase', async () => (await dialog(real)).includes('Passphrase needed'));
+  const dialogTop = Math.max(...(await each(real, function () { return this.querySelector('.dialog')?.getBoundingClientRect().top ?? -1; })));
+  check('passphrase box opens beside the button', dialogTop >= 0 && dialogTop < 300, String(dialogTop));
+  await type(real, PASS); await click(real, 'Unlock');
+  const frameText = async (page) => (await cdp('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, page.frames[0])).result.value;
+  check('real layout: decrypts', await until('real text', async () => (await frameText(real)).includes('Secret one')));
+
+  const folded = await open('https://www.icloud.com/real-folded', mock);
+  await until('folded frame', async () => (await buttons(folded)).length === 2);
+  check('no button while the message is folded away', !(await buttons(folded)).includes(true));
+  await cdp('Runtime.evaluate', { expression: "document.querySelector('.fold').classList.remove('fold')" }, folded.frames[0]);
+  await until('unfolded button', async () => (await buttons(folded)).includes(true));
+  await click(folded, 'Decrypt');
+  check('decrypts after unfolding', await until('unfolded text', async () => (await frameText(folded)).includes('Secret one')));
 
   const direct = await open('https://www.icloud.com/direct', mock);
   await until('direct button', async () => (await buttons(direct)).includes(true));
