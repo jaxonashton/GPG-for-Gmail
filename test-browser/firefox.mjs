@@ -3,16 +3,18 @@
 // differently. Every request goes to a local server, so nothing reaches the
 // internet.
 //   npm run firefox && npm run test:firefox
+//   npm run firefox:mime && MIME=1 npm run test:firefox   (with PGP/MIME reading on)
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, HOST_ID, PASS, me, pageFor } from './pages.mjs';
+import { CSP, EVIL, HOST_ID, PASS, me, pageFor, sealed } from './pages.mjs';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
+const MIME = process.env.MIME === '1';
 const ADDON_ID = 'gpg-for-gmail@jaxonashton.github.io';
 const dir = mkdtempSync(join(tmpdir(), 'gpgmail-firefox-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,12 +38,14 @@ const proxyPort = await listen(proxy);
 // ---- Firefox, driven over Marionette ----
 const spare = net.createServer(); const marionettePort = await listen(spare); await new Promise((r) => spare.close(r));
 const profile = join(dir, 'profile');
-execFileSync('mkdir', [profile]);
+const downloads = join(dir, 'downloads');
+mkdirSync(profile); mkdirSync(downloads);
 writeFileSync(join(profile, 'user.js'), Object.entries({
   'marionette.port': marionettePort,
   'security.notification_enable_delay': 0,
   'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': proxyPort,
   'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': proxyPort,
+  'browser.download.folderList': 2, 'browser.download.dir': downloads,
   'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false,
   'toolkit.telemetry.reportingpolicy.firstRun': false, 'app.update.disabledForTesting': true,
 }).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
@@ -104,7 +108,7 @@ const has = (path, words) => until(words, async () => (await text(path)).include
 
 try {
   await cmd('WebDriver:NewSession', { acceptInsecureCerts: true });
-  await cmd('Addon:Install', { path: resolve('build/firefox'), temporary: true });
+  await cmd('Addon:Install', { path: resolve(`build/firefox${MIME ? '-mime' : ''}`), temporary: true });
   const info = await inBrowser((addon) => {
     const p = WebExtensionPolicy.getByID(addon);
     return { host: p.mozExtensionHostname };
@@ -164,7 +168,7 @@ try {
   await has([0], ''); await until('folded button', async () => (await button())?.shown); await sleep(500);
   await click('Decrypt');
   check('explains See More when the message is folded away', await until('see more', async () => (await dialog()).includes('See More')));
-  await click('OK');
+  await click(MIME ? 'Cancel' : 'OK');
   await inFrame([0], () => { document.querySelector('.fold').classList.remove('fold'); });
   await click('Decrypt');
   check('decrypts after unfolding, key still unlocked', await has([0], 'Secret one'));
@@ -178,6 +182,42 @@ try {
   check('Gmail has the button in the same place', (await button()).corner === corner, (await button()).corner);
   await click('Decrypt');
   check('Gmail decrypts with the same key', await has([], 'Secret one'));
+
+  await go('https://mail.google.com/mime');
+  await until('mime button', async () => (await button())?.shown);
+  await click('Decrypt');
+  if (!MIME) {
+    check('PGP/MIME reading is off', await until('mime off', async () => (await dialog()).includes('Open an email that contains a PGP message')));
+  } else {
+    const opened = async () => { const t = await dialog(); return t.includes('Hidden subject') && t; };
+    const shownEmail = await until('mime email', opened);
+    check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
+    check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
+
+    // Gmail opens links itself, in a tab. This page tries the same with Save.
+    await run(() => { document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); document.body.dataset.caught = a.href; } }, true); });
+    const tabs = async () => (await cmd('WebDriver:GetWindowHandles')).length;
+    const before = await tabs();
+    await click('Save');
+    const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
+    check('Save downloads the file as it was', saved === EVIL, saved);
+    check('the page cannot catch Save, and no tab opens', !(await run(() => document.body.dataset.caught)) && (await tabs()) === before);
+
+    await go('https://www.icloud.com/mail/real-mime');
+    await until('icloud mime button', async () => (await button())?.shown);
+    await has([0, 0], 'encrypted.asc');
+    await sleep(500);
+    await click('Decrypt');
+    check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog()).includes('Click encrypted.asc in the email')));
+    await click('Choose file');
+    await until('file box', () => ui(function () { return Boolean(this.querySelector('input[type=file]')); }));
+    await ui(function (body) {
+      const input = this.querySelector('input[type=file]');
+      input.mozSetFileArray([new input.ownerDocument.defaultView.File([body], 'encrypted (1).asc')]);
+      this.querySelector('.dialog .primary').click();
+    }, sealed);
+    check('iCloud: opens the chosen file', (await until('chosen email', opened)).includes('Sealed text'));
+  }
 
   await go(`moz-extension://${info.host}/options.html`);
   await until('services', ticked);

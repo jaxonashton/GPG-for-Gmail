@@ -10,7 +10,7 @@
 // have changed many times since. This one looks for the PGP markers in the
 // page text instead, so it doesn't care how Gmail lays out its HTML.
 import { api, send } from './browser-api.js';
-import { toBase64, fromBase64 } from './bytes.js';
+import { fromBase64 } from './bytes.js';
 import { watchService } from './services.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
@@ -48,6 +48,7 @@ shadow.innerHTML = `
     .dialog [hidden] { display: none; }
     .dialog.wide { width: 600px; max-width: 90vw; max-height: 80vh; overflow: auto; }
     .dialog .meta { white-space: pre-wrap; color: #5f6368; font-size: 12px; margin: 0 0 8px; }
+    .dialog .from-note { color: #5f6368; font-size: 12px; margin: 0 0 12px; }
     .dialog pre.body { white-space: pre-wrap; word-wrap: break-word; background: #f6f8fa; padding: 10px;
       border-radius: 4px; max-height: 40vh; overflow: auto; font: 13px ui-monospace, Menlo, monospace; margin: 0 0 14px; }
     .dialog .att { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
@@ -251,7 +252,7 @@ async function encryptFiles({ mode, recipients, files }) {
         await showProtectError(res.error);
         return;
       }
-      saveBytes(res.name, res.data, 'application/pgp-encrypted');
+      saveBytes(res.name, res.data);
       saved.push(res.name);
     }
     const lines = [];
@@ -357,21 +358,22 @@ function findEncryptedElements() {
 
 async function decryptPage() {
   const elements = findEncryptedElements();
-  const attachments = globalThis.__PREVIEW__ ? findMimeAttachments() : [];
+  const attachments = globalThis.__MIME__ ? findMimeAttachments() : [];
   frameQueue.length = 0;
   const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
-  if (!globalThis.__PREVIEW__ && elements.length === 0 && !inFrames) {
-    await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${IS_GMAIL ? '' : ' If part of the email is folded away, click See More first.'}`);
+  const seeMore = IS_GMAIL ? '' : ' If part of the email is folded away, click See More first.';
+  if (!globalThis.__MIME__ && elements.length === 0 && !inFrames) {
+    await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${seeMore}`);
     return;
   }
-  if (elements.length === 0 && attachments.length === 0 && !inFrames) {
+  const state = { showsMime: globalThis.__MIME__ && !IS_GMAIL && showsMimeAttachment() };
+  if (elements.length === 0 && attachments.length === 0 && !inFrames && !state.showsMime) {
     const choose = await confirm('Nothing to decrypt',
-      'No PGP message found on this page. If the email came with an encrypted.asc attachment or a .pgp file, download it and choose it here.',
+      `No PGP message found on this page.${seeMore} If the email came with an attachment called encrypted.asc${globalThis.__PREVIEW__ ? ' or a .pgp file' : ''}, download it and choose it here.`,
       'Choose file\u2026');
-    if (choose) await decryptFileFlow({});
+    if (choose) await decryptFileFlow(state);
     return;
   }
-  const state = {};
   for (const el of elements) {
     const results = await decryptBlocks(extractPGP(el.innerText), state);
     if (!results) return;
@@ -380,6 +382,13 @@ async function decryptPage() {
   if (inFrames && !(await decryptFrames(state))) return;
   for (const attachment of attachments) {
     if (!(await decryptAttachment(attachment, state))) return;
+  }
+  // iCloud doesn't put an attachment's address on the page, so people download it.
+  if (globalThis.__MIME__ && state.showsMime) {
+    const choose = await confirm('One more step',
+      'This email is sealed inside its encrypted.asc attachment. Click encrypted.asc in the email to download it, then choose the downloaded file here.',
+      'Choose file\u2026');
+    if (choose) await decryptFileFlow(state);
   }
 }
 
@@ -413,6 +422,8 @@ async function decryptFrames(state) {
   // and a conversation can have several.
   await new Promise((resolve) => setTimeout(resolve, 200));
   for (let next = frameQueue.shift(); next; next = frameQueue.shift()) {
+    if (next.mime) state.showsMime = true;
+    if (next.messages.length === 0) continue;
     const results = [];
     for (const blocks of next.messages) {
       const res = await decryptBlocks(blocks, state);
@@ -431,8 +442,9 @@ if (!IS_GMAIL) {
       if (message.type === 'frameMessages') frameQueue.push(message);
     } else if (message.type === 'findMessages') {
       frameElements = findEncryptedElements();
-      if (frameElements.length === 0) return; // stay silent, so another frame's answer counts
-      send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)) });
+      const mime = globalThis.__MIME__ && showsMimeAttachment();
+      if (frameElements.length === 0 && !mime) return; // stay silent, so another frame's answer counts
+      send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)), mime });
       sendResponse(true);
     } else if (message.type === 'showResults') {
       frameElements.forEach((el, i) => { if (el.isConnected && message.results[i]) render(el, message.results[i]); });
@@ -458,12 +470,19 @@ function findMimeAttachments() {
   return found;
 }
 
+// iCloud only shows an attachment's name, as text.
+function showsMimeAttachment() {
+  if (!/encrypted\.asc/i.test(document.body.textContent)) return false;
+  return [...document.body.querySelectorAll('*')].some((el) => /^\s*encrypted\.asc\s*$/i.test(el.textContent)
+    && !el.closest(`#${HOST_ID}, script, style`) && el.getClientRects().length > 0);
+}
+
 async function decryptAttachment(attachment, state) {
   let data;
   try {
     const res = await fetch(attachment.url, { credentials: 'include' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = toBase64(new Uint8Array(await res.arrayBuffer()));
+    data = await readBase64(await res.blob()); // Firefox won't let us read res.arrayBuffer()
   } catch (err) {
     const choose = await confirm('Could not fetch the attachment',
       `GPG for Gmail could not download ${attachment.name} from Gmail by itself (${err.message}). Download it yourself and choose the file instead.`,
@@ -501,7 +520,7 @@ async function decryptData(data, name, state) {
   if (res.kind === 'mime') {
     await showDecryptedMessage(res);
   } else {
-    saveBytes(res.name, res.data, 'application/octet-stream');
+    saveBytes(res.name, res.data);
     await showMessage('File decrypted', `Saved ${res.name} to your Downloads folder.${signatureNote(res.signature)}`);
   }
   return true;
@@ -528,16 +547,17 @@ function readBase64(file) {
   });
 }
 
-// Saves bytes to the Downloads folder.
-function saveBytes(name, base64, type) {
-  const url = URL.createObjectURL(new Blob([fromBase64(base64)], { type }));
+// Saves bytes to the Downloads folder. The file must never open as a page: its
+// address belongs to the email site, so a web page sent as an attachment could
+// act as that site. Hence no real file type, and a link that is never added to
+// the document, where the site could catch the click and open it (Gmail opened
+// attachments in a tab until this was changed).
+function saveBytes(name, base64) {
+  const url = URL.createObjectURL(new Blob([fromBase64(base64)], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
-  a.style.display = 'none';
-  document.body.appendChild(a);
   a.click();
-  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
@@ -570,6 +590,12 @@ function showDecryptedMessage({ message, signature }) {
       message.date && `Date: ${message.date}`,
     ].filter(Boolean).join('\n');
     dialog.appendChild(meta);
+    if (message.from) {
+      const p = document.createElement('p');
+      p.className = 'from-note';
+      p.textContent = 'Whoever wrote this email also wrote the From line above, so it doesn\u2019t prove who sent it.';
+      dialog.appendChild(p);
+    }
     const note = signatureNote(signature).trim();
     if (note) {
       const p = document.createElement('p');
@@ -590,7 +616,7 @@ function showDecryptedMessage({ message, signature }) {
       const save = document.createElement('button');
       save.type = 'button';
       save.textContent = 'Save';
-      save.addEventListener('click', () => saveBytes(att.filename, att.data, att.mimeType));
+      save.addEventListener('click', () => saveBytes(att.filename, att.data));
       row.append(label, save);
       dialog.appendChild(row);
     }
@@ -601,7 +627,9 @@ function showDecryptedMessage({ message, signature }) {
 function askForFile() {
   return openDialog((dialog, close) => {
     addHeading(dialog, 'Decrypt a file',
-      'Choose an encrypted file (.pgp, .gpg or .asc), such as the encrypted.asc attachment of a PGP/MIME email.');
+      globalThis.__PREVIEW__
+        ? 'Choose an encrypted file (.pgp, .gpg or .asc), such as the encrypted.asc attachment of a PGP/MIME email.'
+        : 'Choose the encrypted.asc file you downloaded from the email.');
     const input = document.createElement('input');
     input.type = 'file';
     input.style.marginBottom = '14px';

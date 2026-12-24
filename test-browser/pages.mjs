@@ -9,6 +9,16 @@ const armored = await openpgp.encrypt({
   message: await openpgp.createMessage({ text: 'Secret one <script>window.pwned=1</script>' }),
   encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
 });
+// A PGP/MIME email: everything is inside the encrypted.asc attachment.
+export const EVIL = '<!doctype html><script>window.pwned=1</script>Attached page';
+export const sealed = await openpgp.encrypt({
+  message: await openpgp.createMessage({ text: [
+    'Subject: Hidden subject', 'From: Bob <bob@example.com>', 'To: me@example.com', 'Content-Type: multipart/mixed; boundary="B"', '',
+    '--B', 'Content-Type: text/plain; charset=utf-8', '', 'Sealed text',
+    '--B', 'Content-Type: text/html; name="page.html"', 'Content-Disposition: attachment; filename="page.html"', 'Content-Transfer-Encoding: base64', '', Buffer.from(EVIL).toString('base64'),
+    '--B--', ''].join('\r\n') }),
+  encryptionKeys: await openpgp.readKey({ armoredKey: me.publicKey }),
+});
 const email = `<p>Hi there</p><div>${armored.trim().split(/\r?\n/).join('<br>')}</div><p>Regards</p>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const pages = {
@@ -24,6 +34,12 @@ const pages = {
   '/folded': `<!doctype html><style>.fold{display:none}</style><body><blockquote class="fold">${email}</blockquote>`,
   '/photos/': '<!doctype html><body>Photos',
   '/direct': `<!doctype html><body>${email}`,
+  // Gmail puts each attachment's address on the page. iCloud only shows its name.
+  '/mime': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed">encrypted.asc</div>',
+  '/sealed': sealed,
+  '/real-mime': '<!doctype html><body>Inbox<iframe src="/real-mime-app" width=900 height=600></iframe>',
+  '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
+  '/mime-message': '<!doctype html><body><p>...</p><div><img><div>version.asc</div><div>12 bytes</div></div><div><img><div>encrypted.asc</div><div>2 KB</div></div>',
   '/plain': '<!doctype html><body>Just a normal email',
 };
 export const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";

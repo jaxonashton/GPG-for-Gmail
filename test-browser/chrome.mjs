@@ -1,13 +1,17 @@
 // Runs build/chromium in a hidden Chrome with a throwaway profile, against a
 // mock www.icloud.com and mail.google.com. The real pages may be laid out differently.
 //   npm run chromium && npm run test:chrome
+//   npm run chromium:mime && MIME=1 npm run test:chrome   (with PGP/MIME reading on)
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, HOST_ID, PASS, me, pageFor } from './pages.mjs';
+import { CSP, EVIL, HOST_ID, PASS, me, pageFor, sealed } from './pages.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const MIME = process.env.MIME === '1';
+const BUILD = `build/chromium${MIME ? '-mime' : ''}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'gpgmail-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--use-mock-keychain', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -100,7 +104,7 @@ try {
   // Nothing can click Chrome's permission prompt here, so this copy already has
   // the access that people grant when they turn a service on.
   const copy = join(profile, 'extension-under-test');
-  cpSync('build/chromium', copy, { recursive: true });
+  cpSync(BUILD, copy, { recursive: true });
   const manifest = JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'));
   manifest.host_permissions = manifest.optional_host_permissions;
   delete manifest.optional_host_permissions;
@@ -112,7 +116,7 @@ try {
   check('settings page saves a key', await until('save', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')")));
 
   // Chrome turns an extension off after an update that adds to this list.
-  const built = readFileSync('build/chromium/manifest.json', 'utf8');
+  const built = readFileSync(`${BUILD}/manifest.json`, 'utf8');
   const warnings = await options.evaluate(`chrome.management.getPermissionWarningsByManifest(${JSON.stringify(built)})`);
   check('installing or updating only asks for Gmail', warnings.length === 1 && warnings[0].includes('mail.google.com'), JSON.stringify(warnings));
   const ticked = () => options.evaluate("[...document.querySelectorAll('#services input')].map((b) => `${b.name}:${b.checked}`).join()");
@@ -172,7 +176,7 @@ try {
   await new Promise((r) => setTimeout(r, 700));
   await click(folded, 'Decrypt');
   check('explains See More when the message is folded away', await until('see more', async () => (await dialog(folded)).includes('See More')));
-  await click(folded, 'OK');
+  await click(folded, MIME ? 'Cancel' : 'OK');
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.fold').classList.remove('fold')" }, folded.frames[0]);
   await click(folded, 'Decrypt');
   check('decrypts after unfolding', await until('unfolded text', async () => (await frameText(folded)).includes('Secret one')));
@@ -201,6 +205,45 @@ try {
   await until('gmail frames', async () => (await gmailFrames.evaluate(inner)).includes('Hi there'));
   await until('gmail frames button', async () => (await buttons(gmailFrames)).length > 0);
   check('Gmail still runs in the main page only', (await buttons(gmailFrames)).length === 1);
+
+  const gmailMime = await open('https://mail.google.com/mime', mock);
+  await until('mime button', async () => (await buttons(gmailMime)).includes(true));
+  await click(gmailMime, 'Decrypt');
+  if (!MIME) {
+    check('PGP/MIME reading is off', await until('mime off', async () => (await dialog(gmailMime)).includes('Open an email that contains a PGP message')));
+  } else {
+    const opened = async (page) => { const t = await dialog(page); return t.includes('Hidden subject') && t; };
+    const shownEmail = await until('mime email', () => opened(gmailMime));
+    check('Gmail: opens a PGP/MIME email in one click', shownEmail.includes('Sealed text') && shownEmail.includes('page.html'), shownEmail);
+    check('says the From line proves nothing', shownEmail.includes('prove who sent it'), shownEmail);
+
+    // Gmail opens links itself, in a tab. This page tries the same with Save.
+    const downloads = join(profile, 'downloads');
+    mkdirSync(downloads);
+    await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+    await gmailMime.evaluate(`document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { e.preventDefault(); window.caught = a.href; } }, true)`);
+    const tabs = async () => (await cdp('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').length;
+    const before = await tabs();
+    await click(gmailMime, 'Save');
+    const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
+    check('Save downloads the file as it was', saved === EVIL, saved);
+    check('the page cannot catch Save, and no tab opens', !(await gmailMime.evaluate('window.caught || ""')) && (await tabs()) === before);
+
+    const file = join(profile, 'encrypted (1).asc');
+    writeFileSync(file, sealed);
+    const icloudMime = await open('https://www.icloud.com/mail/real-mime', mock);
+    await ready(icloudMime, 1);
+    await click(icloudMime, 'Decrypt');
+    check('iCloud: spots encrypted.asc and says what to do', await until('steps', async () => (await dialog(icloudMime)).includes('Click encrypted.asc in the email')));
+    await click(icloudMime, 'Choose file');
+    const input = await until('file box', async () => {
+      const [root] = await roots(icloudMime);
+      return (await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' }, root.sessionId)).nodeId;
+    });
+    await cdp('DOM.setFileInputFiles', { files: [file], nodeId: input }, icloudMime.sessionId);
+    await each(icloudMime, function () { this.querySelector('.dialog .primary').click(); });
+    check('iCloud: opens the chosen file', (await until('chosen email', () => opened(icloudMime))).includes('Sealed text'));
+  }
 
   await tick('gmail');
   check('turning Gmail off hides its button at once', await status('Gmail is off') && await until('gmail off', async () => !(await buttons(gmailPlain)).includes(true)));

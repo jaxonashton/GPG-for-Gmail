@@ -69,10 +69,13 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     if (!block) throw codedError('BAD_MESSAGE', 'Could not find a complete PGP message in that file.');
     input = { armored: block };
   }
-  const res = await decryptMessage(input, key, await getVerificationKeys(), 'binary');
+  const res = await decryptMessage(input, key, globalThis.__PREVIEW__ ? await getVerificationKeys() : [], 'binary');
   if (looksLikeMime(res.data, name)) {
-    return { kind: 'mime', message: await parseMime(res.data), signature: res.signature };
+    const message = await parseMime(res.data);
+    return globalThis.__PREVIEW__ ? { kind: 'mime', message, signature: res.signature } : { kind: 'mime', message };
   }
+  // Decrypting other files is a separate feature.
+  if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
   return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
 }
@@ -188,9 +191,9 @@ async function handleAskFrames(message, sender) {
   return { found: found === true };
 }
 
-async function handleFrameMessages({ messages }, sender) {
+async function handleFrameMessages({ messages, mime }, sender) {
   if (!sender.tab || !sender.frameId) return {};
-  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages }, { frameId: 0 }).catch(() => {});
+  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages, ...(mime && { mime: true }) }, { frameId: 0 }).catch(() => {});
   return {};
 }
 
@@ -206,10 +209,10 @@ const handlers = {
   askFrames: handleAskFrames,
   frameMessages: handleFrameMessages,
   frameResults: handleFrameResults,
+  ...(globalThis.__MIME__ && { decryptAny: handleDecryptAny }),
   ...(globalThis.__PREVIEW__ && {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,
-    decryptAny: handleDecryptAny,
     sign: handleSign,
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,

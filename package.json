@@ -14,9 +14,11 @@
     "safari": "sh scripts/build-safari-clt.sh --install",
     "chromium": "node scripts/build.mjs --chromium",
     "chromium:preview": "GPGMAIL_PREVIEW=1 node scripts/build.mjs --chromium",
+    "chromium:mime": "GPGMAIL_MIME=1 node scripts/build.mjs --chromium",
     "firefox": "node scripts/build.mjs --firefox",
     "firefox:source": "git archive --format=zip -o build/GPG-for-Gmail-firefox-source.zip HEAD BUILD-FIREFOX.md README.md COPYING COPYING.LESSER package.json package-lock.json extension scripts/build.mjs src",
     "firefox:preview": "GPGMAIL_PREVIEW=1 node scripts/build.mjs --firefox",
+    "firefox:mime": "GPGMAIL_MIME=1 node scripts/build.mjs --firefox",
     "safari:preview": "GPGMAIL_PREVIEW=1 sh scripts/build-safari-clt.sh --install",
     "safari:xcode": "npm run build && sh scripts/make-safari-app.sh"
   },
