@@ -2,23 +2,21 @@
 // When clicked, it finds PGP messages on the page, asks the background to
 // decrypt them, and shows the plaintext in place of the ciphertext.
 //
-// iCloud shows each email in its own frame, from www-mail.icloud-sandbox.com, so
-// there it runs in every frame and shows the button only where a PGP message is.
-// That frame is as tall as the email, so its bottom corner can be off screen:
-// the button goes at the top of the encrypted text instead.
+// iCloud shows each email in its own frame, from www-mail.icloud-sandbox.com.
+// The button and dialogs stay in the main page, as in Gmail. The frames only
+// hand over their PGP messages when asked, and show the results.
 //
 // The original 2015 version depended on Gmail's internal class names, which
 // have changed many times since. This one looks for the PGP markers in the
 // page text instead, so it doesn't care how Gmail lays out its HTML.
-import { send } from './browser-api.js';
+import { api, send } from './browser-api.js';
 import { toBase64, fromBase64 } from './bytes.js';
 import { extractPGP, BEGIN_MARKER, END_MARKER } from './pgp-blocks.js';
 
 const HOST_ID = 'gpgmail-ui-host';
 const DONE_ATTR = 'data-gpgmail-decrypted';
-// Frames without their own address have no hostname, so test for Gmail, which
-// only ever runs this in the main page, and treat the rest as iCloud.
-const IS_GMAIL = location.hostname === 'mail.google.com';
+const IS_GMAIL = location.hostname === 'mail.google.com'; // otherwise iCloud
+const IS_TOP = window === window.top;
 
 const host = document.createElement('div');
 host.id = HOST_ID;
@@ -66,7 +64,12 @@ shadow.innerHTML = `
 `;
 const fab = shadow.querySelector('.fab.decrypt');
 const composeFab = shadow.querySelector('.fab.compose');
-fab.addEventListener('click', () => decryptPage().catch((err) => showMessage('Something went wrong', err.message)));
+fab.addEventListener('click', () => {
+  fab.disabled = true;
+  decryptPage()
+    .catch((err) => showMessage('Something went wrong', err.message))
+    .finally(() => { fab.disabled = false; });
+});
 composeFab.addEventListener('click', () => protectCompose().catch((err) => showMessage('Something went wrong', err.message)));
 
 function mount() {
@@ -76,27 +79,15 @@ function mount() {
 if (IS_GMAIL) {
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true });
-} else {
-  let timer = null;
+} else if (IS_TOP) {
+  // www.icloud.com is also Photos, Notes and the rest, and switches between
+  // them without loading a new page.
   const update = () => {
-    timer = null;
-    if (!document.body) return;
     mount();
-    const [first] = findEncryptedElements();
-    fab.hidden = !first;
-    if (first) {
-      const top = Math.max(8, first.getBoundingClientRect().top + window.scrollY);
-      fab.style.cssText = `position:absolute;top:${top}px;bottom:auto`;
-    }
+    fab.hidden = !/^\/([a-z]{2}-[a-z]{2}\/)?mail(\/|$)/.test(location.pathname);
   };
-  new MutationObserver(() => {
-    if (timer === null) timer = setTimeout(update, 250);
-  }).observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true,
-    attributeFilter: ['class'], // iCloud's "See more" only changes a class
-  });
-  window.addEventListener('resize', update);
   update();
+  setInterval(update, 1000);
 }
 
 // ---- Writing: encrypt and sign the message being composed ----
@@ -364,47 +355,87 @@ function findEncryptedElements() {
 async function decryptPage() {
   const elements = findEncryptedElements();
   const attachments = globalThis.__PREVIEW__ ? findMimeAttachments() : [];
-  if (!globalThis.__PREVIEW__ && elements.length === 0) {
-    await showMessage('Nothing to decrypt', 'Open an email that contains a PGP message, then click Decrypt.');
+  frameQueue.length = 0;
+  const inFrames = !IS_GMAIL && (await send({ type: 'askFrames' })).found;
+  if (!globalThis.__PREVIEW__ && elements.length === 0 && !inFrames) {
+    await showMessage('Nothing to decrypt', `Open an email that contains a PGP message, then click Decrypt.${IS_GMAIL ? '' : ' If part of the email is folded away, click See More first.'}`);
     return;
   }
-  if (elements.length === 0 && attachments.length === 0) {
+  if (elements.length === 0 && attachments.length === 0 && !inFrames) {
     const choose = await confirm('Nothing to decrypt',
       'No PGP message found on this page. If the email came with an encrypted.asc attachment or a .pgp file, download it and choose it here.',
       'Choose file\u2026');
     if (choose) await decryptFileFlow({});
     return;
   }
-  fab.disabled = true;
-  try {
-    let passphrase;
-    for (const el of elements) {
-      const blocks = extractPGP(el.innerText);
-      const results = [];
-      for (const armored of blocks) {
-        let res = await send({ type: 'decrypt', armored, passphrase });
-        while (res.error && (res.error.code === 'NEED_PASSPHRASE' || res.error.code === 'BAD_PASSPHRASE')) {
-          passphrase = await askPassphrase(res.error.code === 'BAD_PASSPHRASE');
-          if (passphrase === null) return; // user cancelled
-          res = await send({ type: 'decrypt', armored, passphrase });
-        }
-        if (res.error && res.error.code === 'NO_KEY') {
-          if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
-            await send({ type: 'openOptions' });
-          }
-          return;
-        }
-        results.push(res);
-      }
-      render(el, results);
-    }
-    const state = { passphrase };
-    for (const attachment of attachments) {
-      if (!(await decryptAttachment(attachment, state))) return;
-    }
-  } finally {
-    fab.disabled = false;
+  const state = {};
+  for (const el of elements) {
+    const results = await decryptBlocks(extractPGP(el.innerText), state);
+    if (!results) return;
+    render(el, results);
   }
+  if (inFrames && !(await decryptFrames(state))) return;
+  for (const attachment of attachments) {
+    if (!(await decryptAttachment(attachment, state))) return;
+  }
+}
+
+// Returns null if the user cancelled or has no key yet.
+async function decryptBlocks(blocks, state) {
+  const results = [];
+  for (const armored of blocks) {
+    const res = await requestWithPassphrase(state, (passphrase) => ({ type: 'decrypt', armored, passphrase }));
+    if (res === null) return null;
+    if (res.error && res.error.code === 'NO_KEY') {
+      if (await confirm('No key yet', 'Add your private key in GPG for Gmail settings first.', 'Open settings')) {
+        await send({ type: 'openOptions' });
+      }
+      return null;
+    }
+    results.push(res);
+  }
+  return results;
+}
+
+// ---- Emails in frames (iCloud) ----
+//
+// The main page asks, every frame that has PGP messages answers through the
+// background, and the main page sends each one its results. Extension messages
+// carry all of it, so the web page can't see or fake any of it.
+const frameQueue = []; // main page: answers not decrypted yet
+let frameElements = []; // frame: the elements its last answer was about
+
+async function decryptFrames(state) {
+  // The first frame's answer can arrive just after we hear that there is one,
+  // and a conversation can have several.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  for (let next = frameQueue.shift(); next; next = frameQueue.shift()) {
+    const results = [];
+    for (const blocks of next.messages) {
+      const res = await decryptBlocks(blocks, state);
+      if (!res) return false;
+      results.push(res);
+    }
+    await send({ type: 'frameResults', frameId: next.frameId, results });
+  }
+  return true;
+}
+
+if (!IS_GMAIL) {
+  api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (sender.id !== api.runtime.id) return;
+    if (IS_TOP) {
+      if (message.type === 'frameMessages') frameQueue.push(message);
+    } else if (message.type === 'findMessages') {
+      frameElements = findEncryptedElements();
+      if (frameElements.length === 0) return; // stay silent, so another frame's answer counts
+      send({ type: 'frameMessages', messages: frameElements.map((el) => extractPGP(el.innerText)) });
+      sendResponse(true);
+    } else if (message.type === 'showResults') {
+      frameElements.forEach((el, i) => { if (el.isConnected && message.results[i]) render(el, message.results[i]); });
+      frameElements = [];
+    }
+  });
 }
 
 // ---- PGP/MIME and encrypted files ----
@@ -656,11 +687,6 @@ function openDialog(buildBody) {
     buildBody(dialog, close);
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(null); });
     backdrop.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
-    if (!IS_GMAIL) {
-      // Open beside the button: the middle of a tall frame can be off screen.
-      const top = Math.max(8, Math.min(fab.getBoundingClientRect().top, window.innerHeight - 220));
-      backdrop.style.cssText = `align-items:flex-start;padding-top:${top}px`;
-    }
     shadow.appendChild(backdrop);
     (dialog.querySelector('input') || dialog.querySelector('button.primary')).focus();
   });

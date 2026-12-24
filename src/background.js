@@ -174,8 +174,37 @@ async function handleSign({ text, passphrase }) {
   return { armored: await signText(text, await getDecryptionKey(passphrase)) };
 }
 
+// iCloud Mail shows emails in frames, while the button is in the main page
+// (frame 0). These pass messages between the two, within the same tab.
+const fromMainPage = (sender) => {
+  if (!sender.tab || sender.frameId !== 0) throw codedError('NOT_ALLOWED', 'Only the main page can do that.');
+};
+
+async function handleAskFrames(message, sender) {
+  fromMainPage(sender);
+  // Resolves with the first frame that answers. With none, browsers differ.
+  const found = await api.tabs.sendMessage(sender.tab.id, { type: 'findMessages' }).catch(() => false);
+  return { found: found === true };
+}
+
+async function handleFrameMessages({ messages }, sender) {
+  if (!sender.tab || !sender.frameId) return {};
+  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages }, { frameId: 0 }).catch(() => {});
+  return {};
+}
+
+async function handleFrameResults({ frameId, results }, sender) {
+  fromMainPage(sender);
+  // The email may have been closed in the meantime.
+  await api.tabs.sendMessage(sender.tab.id, { type: 'showResults', results }, { frameId }).catch(() => {});
+  return {};
+}
+
 const handlers = {
   decrypt: handleDecrypt,
+  askFrames: handleAskFrames,
+  frameMessages: handleFrameMessages,
+  frameResults: handleFrameResults,
   ...(globalThis.__PREVIEW__ && {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,
@@ -205,7 +234,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id && sender.id !== api.runtime.id) return false;
   const handler = handlers[message && message.type];
   if (!handler) return false;
-  handler(message)
+  handler(message, sender)
     .then(sendResponse)
     .catch((err) => sendResponse({ error: { code: err.code || 'FAILED', message: err.message, missing: err.missing } }));
   return true; // keep the channel open for the async reply

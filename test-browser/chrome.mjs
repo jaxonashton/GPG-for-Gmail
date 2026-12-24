@@ -25,10 +25,11 @@ const pages = {
   // How the real page did it on 2026-12-23: the email is in a frame from another
   // site, as tall as the email. Here it's far taller than the window.
   '/real': '<!doctype html><body>Inbox<iframe src="/real-app" width=900 height=600></iframe>',
-  '/real-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message" width=800 height=4000></iframe>',
+  '/real-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message" width=800 height=4000></iframe><iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/message?2" width=800 height=4000></iframe>',
   '/message': `<!doctype html><style>.fold{display:none}</style><body><div class="mail-message-defaults">${email}<div style="height:3000px"></div></div>`,
   '/real-folded': '<!doctype html><body><iframe src="https://www-mail.icloud-sandbox.com/folded" width=800 height=600></iframe>',
   '/folded': `<!doctype html><style>.fold{display:none}</style><body><blockquote class="fold">${email}</blockquote>`,
+  '/photos/': '<!doctype html><body>Photos',
   '/direct': `<!doctype html><body>${email}`,
   '/plain': '<!doctype html><body>Just a normal email',
 };
@@ -88,7 +89,8 @@ const mock = async (sessionId) => {
 const intercept = async (sessionId) => {
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== sessionId) return;
-    const body = pages[new URL(m.params.request.url).pathname] || '';
+    const { pathname } = new URL(m.params.request.url);
+    const body = pages[pathname] || pages[pathname.replace('/mail/', '/')] || '';
     cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }, { name: 'content-security-policy', value: CSP }], body: Buffer.from(body).toString('base64') }, sessionId);
   });
   await cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
@@ -128,9 +130,11 @@ try {
   check('settings page saves a key', await until('save', () => options.evaluate("document.getElementById('current').textContent.includes('me@example.com')")));
 
   const mail = await open('https://www.icloud.com/mail/', mock);
-  await until('button in a frame', async () => (await buttons(mail)).includes(true));
+  await until('button', async () => (await buttons(mail)).includes(true));
   const shown = await buttons(mail);
-  check('runs in all 3 nested frames, with one button', shown.length === 3 && shown.filter(Boolean).length === 1, JSON.stringify(shown));
+  check('one button, in the main page, with emails in nested frames', shown.length === 1 && shown[0], JSON.stringify(shown));
+  await until('nested email', async () => (await mail.evaluate("document.querySelector('iframe').contentDocument.querySelector('iframe').contentDocument.body.innerText")).includes('Hi there'));
+  await new Promise((r) => setTimeout(r, 500)); // let the frames' scripts start
   await click(mail, 'Decrypt');
   await until('passphrase', async () => (await dialog(mail)).includes('Passphrase needed'));
   await type(mail, 'nope'); await click(mail, 'Unlock');
@@ -140,42 +144,54 @@ try {
   const text = await until('plaintext', async () => { const t = await mail.evaluate(inner); return t.includes('Secret one') && t; });
   check('decrypts in place and keeps the rest', text.includes('Hi there') && text.includes('Regards') && text.includes('Decrypted with GPG for Gmail'), text);
   check('HTML in a message stays text', text.includes('<script>'), text);
-  await until('button hides', async () => !(await buttons(mail)).includes(true));
-  check('button goes away when nothing is left to decrypt', true);
+  await click(mail, 'Decrypt');
+  check('says so when nothing is left to decrypt', await until('nothing', async () => (await dialog(mail)).includes('Nothing to decrypt')));
   const stored = await options.evaluate("chrome.storage.local.get().then(Object.keys)");
   check('passphrase is not saved', !stored.includes('passphrase'), stored.join());
 
-  const real = await open('https://www.icloud.com/real', mock);
-  await until('button in the email frame', async () => (await buttons(real)).includes(true));
-  check('real layout: the email is in another site\'s frame', real.frames.length === 1, String(real.frames.length));
-  check('real layout: one button', (await buttons(real)).filter(Boolean).length === 1);
-  const tops = (await each(real, function () { const b = this.querySelector('.fab.decrypt'); return b.hidden ? null : b.getBoundingClientRect().top; })).filter((t) => t !== null);
-  check('button is at the top of a long email', tops[0] >= 0 && tops[0] < 200, String(tops));
+  const frameText = async (page, i = 0) => (await cdp('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, page.frames[i])).result.value;
+  const ready = async (page, count) => {
+    await until('email frames', async () => page.frames.length === count && (await Promise.all(page.frames.map((f, i) => frameText(page, i)))).every((t) => t !== ''));
+    await new Promise((r) => setTimeout(r, 500));
+  };
+  const place = "const b = this.querySelector('.fab.decrypt').getBoundingClientRect(); return [innerWidth - b.right, innerHeight - b.bottom].join();";
+  const corner = async (page) => (await each(page, new Function(place))).join(';');
+
+  const real = await open('https://www.icloud.com/mail/real', mock);
+  await ready(real, 2);
+  check('real layout: one button for a conversation of two emails', (await buttons(real)).length === 1);
+  const icloudCorner = await corner(real);
+  check('button is in the lower right corner', icloudCorner === '24,24', icloudCorner);
   // Lock the key again, so the passphrase box has to open.
   await options.evaluate("chrome.storage.session.clear()");
   await click(real, 'Decrypt');
   await until('real passphrase', async () => (await dialog(real)).includes('Passphrase needed'));
-  const dialogTop = Math.max(...(await each(real, function () { return this.querySelector('.dialog')?.getBoundingClientRect().top ?? -1; })));
-  check('passphrase box opens beside the button', dialogTop >= 0 && dialogTop < 300, String(dialogTop));
   await type(real, PASS); await click(real, 'Unlock');
-  const frameText = async (page) => (await cdp('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, page.frames[0])).result.value;
-  check('real layout: decrypts', await until('real text', async () => (await frameText(real)).includes('Secret one')));
+  check('real layout: decrypts both, asking once', await until('real text', async () => (await frameText(real, 0)).includes('Secret one') && (await frameText(real, 1)).includes('Secret one')));
+  check('no box left open', (await dialog(real)) === '');
 
-  const folded = await open('https://www.icloud.com/real-folded', mock);
-  await until('folded frame', async () => (await buttons(folded)).length === 2);
-  check('no button while the message is folded away', !(await buttons(folded)).includes(true));
+  const folded = await open('https://www.icloud.com/mail/real-folded', mock);
+  await until('folded frame', async () => folded.frames.length === 1);
+  await new Promise((r) => setTimeout(r, 700));
+  await click(folded, 'Decrypt');
+  check('explains See More when the message is folded away', await until('see more', async () => (await dialog(folded)).includes('See More')));
+  await click(folded, 'OK');
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.fold').classList.remove('fold')" }, folded.frames[0]);
-  await until('unfolded button', async () => (await buttons(folded)).includes(true));
   await click(folded, 'Decrypt');
   check('decrypts after unfolding', await until('unfolded text', async () => (await frameText(folded)).includes('Secret one')));
 
-  const direct = await open('https://www.icloud.com/direct', mock);
+  const photos = await open('https://www.icloud.com/photos/', mock);
+  await until('photos loaded', async () => (await buttons(photos)).length === 1);
+  check('no button in other iCloud apps', !(await buttons(photos)).includes(true));
+  await photos.evaluate("history.pushState({}, '', '/mail/')");
+  check('button appears on switching to Mail', await until('switch', async () => (await buttons(photos)).includes(true)));
+
+  const direct = await open('https://www.icloud.com/mail/direct', mock);
   await until('direct button', async () => (await buttons(direct)).includes(true));
   await click(direct, 'Decrypt');
   check('also works without frames, key still unlocked', await until('direct text', async () => (await direct.evaluate('document.body.innerText')).includes('Secret one')));
-  const plain = await open('https://www.icloud.com/plain', mock);
-  await until('plain loaded', async () => (await buttons(plain)).length === 1);
-  check('no button on an ordinary email', !(await buttons(plain)).includes(true));
+  const plain = await open('https://www.icloud.com/mail/plain', mock);
+  check('button shows on an ordinary email, as in Gmail', await until('plain', async () => (await buttons(plain)).includes(true)));
 
   const gmail = await open('https://mail.google.com/direct', mock);
   await until('gmail button', async () => (await buttons(gmail)).includes(true));
@@ -183,6 +199,7 @@ try {
   check('Gmail decrypts with the same key', await until('gmail text', async () => (await gmail.evaluate('document.body.innerText')).includes('Secret one')));
   const gmailPlain = await open('https://mail.google.com/plain', mock);
   check('Gmail still always shows its button', await until('gmail plain', async () => (await buttons(gmailPlain)).includes(true)));
+  check('Gmail and iCloud put the button in the same place', (await corner(gmailPlain)) === icloudCorner);
   const gmailFrames = await open('https://mail.google.com/mail/', mock);
   await until('gmail frames', async () => (await gmailFrames.evaluate(inner)).includes('Hi there'));
   await until('gmail frames button', async () => (await buttons(gmailFrames)).length > 0);
