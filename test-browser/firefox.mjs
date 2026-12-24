@@ -11,7 +11,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, EVIL, HOST_ID, PASS, me, pageFor, sealed } from './pages.mjs';
+import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 
 const FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox';
 const MIME = process.env.MIME === '1';
@@ -21,11 +21,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 
 // ---- Mock sites ----
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=mock', '-addext', 'subjectAltName=DNS:www.icloud.com,DNS:www-mail.icloud-sandbox.com,DNS:mail.google.com', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=mock', '-addext', 'subjectAltName=DNS:www.icloud.com,DNS:www-mail.icloud-sandbox.com,DNS:mail.google.com,DNS:mail-attachment.googleusercontent.com', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
 const site = https.createServer({ key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) }, (req, res) => {
-  const known = ['www.icloud.com', 'www-mail.icloud-sandbox.com', 'mail.google.com'].includes(req.headers.host);
-  res.writeHead(known ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP });
-  res.end(known ? pageFor(new URL(req.url, 'https://mock').pathname) : '');
+  const known = ['www.icloud.com', 'www-mail.icloud-sandbox.com', 'mail.google.com', 'mail-attachment.googleusercontent.com'].includes(req.headers.host);
+  const { pathname } = new URL(req.url, 'https://mock');
+  if (known && redirectFor(pathname)) { res.writeHead(302, { location: redirectFor(pathname) }); res.end(); return; }
+  res.writeHead(known ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, ...corsFor(req.headers.host, req.headers.origin) });
+  res.end(known ? pageFor(pathname) : '');
 });
 const sitePort = await listen(site);
 const proxy = http.createServer((req, res) => { res.writeHead(404); res.end(); });
@@ -202,6 +204,21 @@ try {
     const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
     check('Save downloads the file as it was', saved === EVIL, saved);
     check('the page cannot catch Save, and no tab opens', !(await run(() => document.body.dataset.caught)) && (await tabs()) === before);
+
+    await go('https://mail.google.com/mime-elsewhere');
+    await until('elsewhere button', async () => (await button())?.shown);
+    await click('Decrypt');
+    const elsewhere = await until('elsewhere', async () => { const t = await dialog(); return /Hidden subject|Could not fetch/.test(t) && t; });
+    check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
+
+    await go('https://mail.google.com/mime-links');
+    await until('links button', async () => (await button())?.shown);
+    await click('Decrypt');
+    const linked = await until('linked', async () => { const t = await dialog(); return /Hidden subject|Could not|Nothing/.test(t) && t; });
+    check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
+    await click('Close');
+    await sleep(300);
+    check('and opens it only once', (await dialog()) === '', await dialog());
 
     await go('https://www.icloud.com/mail/real-mime');
     await until('icloud mime button', async () => (await button())?.shown);

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CSP, EVIL, HOST_ID, PASS, me, pageFor, sealed } from './pages.mjs';
+import { CSP, EVIL, HOST_ID, PASS, corsFor, me, pageFor, redirectFor, sealed } from './pages.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
@@ -67,9 +67,12 @@ const mock = async (sessionId) => {
 const intercept = async (sessionId) => {
   listeners.push((m) => {
     if (m.method !== 'Fetch.requestPaused' || m.sessionId !== sessionId) return;
-    const { pathname } = new URL(m.params.request.url);
+    const { pathname, host } = new URL(m.params.request.url);
+    const elsewhere = redirectFor(pathname);
+    if (elsewhere) { cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 302, responseHeaders: [{ name: 'location', value: elsewhere }] }, sessionId); return; }
+    const cors = Object.entries(corsFor(host, m.params.request.headers.Origin)).map(([name, value]) => ({ name, value }));
     const body = pageFor(pathname);
-    cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }, { name: 'content-security-policy', value: CSP }], body: Buffer.from(body).toString('base64') }, sessionId);
+    cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }, { name: 'content-security-policy', value: CSP }, ...cors], body: Buffer.from(body).toString('base64') }, sessionId);
   });
   await cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
 };
@@ -228,6 +231,18 @@ try {
     const saved = await until('download', async () => readdirSync(downloads).includes('page.html') && readFileSync(join(downloads, 'page.html'), 'utf8')).catch(() => '');
     check('Save downloads the file as it was', saved === EVIL, saved);
     check('the page cannot catch Save, and no tab opens', !(await gmailMime.evaluate('window.caught || ""')) && (await tabs()) === before);
+
+    const gmailElsewhere = await open('https://mail.google.com/mime-elsewhere', mock);
+    await until('elsewhere button', async () => (await buttons(gmailElsewhere)).includes(true));
+    await click(gmailElsewhere, 'Decrypt');
+    const elsewhere = await until('elsewhere', async () => { const t = await dialog(gmailElsewhere); return /Hidden subject|Could not fetch/.test(t) && t; });
+    check('Gmail: follows a download to another Google address', elsewhere.includes('Sealed text'), elsewhere);
+
+    const gmailLinks = await open('https://mail.google.com/mime-links', mock);
+    await until('links button', async () => (await buttons(gmailLinks)).includes(true));
+    await click(gmailLinks, 'Decrypt');
+    const linked = await until('linked', async () => { const t = await dialog(gmailLinks); return /Hidden subject|Could not|Nothing/.test(t) && t; });
+    check('Gmail: finds the attachment by its link', linked.includes('Sealed text'), linked);
 
     const file = join(profile, 'encrypted (1).asc');
     writeFileSync(file, sealed);

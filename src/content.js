@@ -467,7 +467,28 @@ function findMimeAttachments() {
       found.push({ name: m[2], url: m[3] });
     }
   }
-  return found;
+  return found.length ? found : findMimeLinks();
+}
+
+// That attribute is there for dragging files out of the browser, which only
+// Chromium supports. Without it, use the link that opens the attachment.
+function findMimeLinks() {
+  const found = new Map();
+  const idOf = (a) => new URL(a.href).searchParams.get('attid');
+  for (const link of document.querySelectorAll('a[href*="view=att"]')) {
+    const url = new URL(link.href);
+    const id = idOf(link);
+    if (url.origin !== 'https://mail.google.com' || !id) continue;
+    // The name can be beside the link. Look around it, but not as far as the next attachment.
+    for (let el = link; el && el !== document.body; el = el.parentElement) {
+      if ([...el.querySelectorAll('a[href*="view=att"]')].some((other) => idOf(other) !== id)) break;
+      if (!/encrypted\.asc/i.test(el.textContent)) continue; // the page's words can run together
+      url.searchParams.set('disp', 'attd'); // the file itself, not a preview
+      found.set(`${url.searchParams.get('permmsgid') || url.searchParams.get('th')} ${id}`, { name: 'encrypted.asc', url: url.href });
+      break;
+    }
+  }
+  return [...found.values()];
 }
 
 // iCloud only shows an attachment's name, as text.

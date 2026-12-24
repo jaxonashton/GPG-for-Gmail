@@ -36,6 +36,12 @@ const pages = {
   '/direct': `<!doctype html><body>${email}`,
   // Gmail puts each attachment's address on the page. iCloud only shows its name.
   '/mime': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed">encrypted.asc</div>',
+  '/mime-elsewhere': '<!doctype html><body>Mail<div download_url="application/octet-stream:encrypted.asc:https://mail.google.com/sealed-elsewhere">encrypted.asc</div>',
+  // Without the address attribute there are only links: two for each attachment.
+  '/mime-links': `<!doctype html><body>Mail<div>${['version.asc', 'encrypted.asc'].map((name, i) => {
+    const link = `<a href="https://mail.google.com/${i ? 'sealed' : 'plain'}?ui=2&amp;attid=0.${i + 1}&amp;permmsgid=msg-1&amp;view=att&amp;disp=safe">`;
+    return `<span>${link}<img></a><div>${link}Preview</a><span>${name}</span></div></span>`;
+  }).join('')}</div>`,
   '/sealed': sealed,
   '/real-mime': '<!doctype html><body>Inbox<iframe src="/real-mime-app" width=900 height=600></iframe>',
   '/real-mime-app': '<!doctype html><body>List<iframe sandbox="allow-same-origin allow-scripts" src="https://www-mail.icloud-sandbox.com/mime-message" width=800 height=400></iframe>',
@@ -43,5 +49,11 @@ const pages = {
   '/plain': '<!doctype html><body>Just a normal email',
 };
 export const CSP = "require-trusted-types-for 'script'; trusted-types 'none'; script-src 'none'; object-src 'none'";
+
+// Gmail may pass a download on to another Google address, which only answers
+// requests that come from Gmail's own page.
+export const redirectFor = (pathname) => (pathname === '/sealed-elsewhere' ? 'https://mail-attachment.googleusercontent.com/sealed' : null);
+export const corsFor = (host, origin) => (host === 'mail-attachment.googleusercontent.com' && origin === 'https://mail.google.com'
+  ? { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' } : {});
 
 export const pageFor = (pathname) => pages[pathname] || pages[pathname.replace('/mail/', '/')] || '';
