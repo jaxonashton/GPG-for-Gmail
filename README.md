@@ -49,7 +49,7 @@ Edge, Brave and other Chromium browsers can usually install from the same page, 
 
 ### Safari
 
-Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). It runs on Apple silicon and Intel Macs.
+Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
 
 1. Unzip it and drag **GPGmail.app** into your **Applications** folder.
 2. GPGmail isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
@@ -139,7 +139,7 @@ npm run watch   # rebuild extension/dist on every change
 npm run build   # build once
 ```
 
-To make a release zip (universal app, Apple silicon and Intel), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
+To make a release zip (Apple silicon), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
 
 Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview`, `npm run chromium:preview` or `npm run firefox:preview`.
 

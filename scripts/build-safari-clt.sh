@@ -20,8 +20,8 @@ cd "$(dirname "$0")/.."
 MIN_OS=14.0
 VERSION=$(node -p "require('./extension/manifest.json').version")
 BUILD=$(date +%Y%m%d%H%M)
-# Build for both Apple silicon and Intel Macs, then merge with lipo.
-ARCHS="arm64 x86_64"
+# Apple silicon only. Intel Macs are no longer supported.
+ARCHS="arm64"
 SDK=$(xcrun --show-sdk-path)
 
 OUT=build
