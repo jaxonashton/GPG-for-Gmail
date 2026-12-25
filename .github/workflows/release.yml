@@ -6,6 +6,7 @@ name: Release downloads
 on:
   push:
     tags: ['v*']
+    branches: [dmg] # TEMPORARY trial run, remove before merging
 
 permissions:
   contents: write
@@ -28,7 +29,7 @@ jobs:
       - name: Check the tag matches the version
         run: |
           version=$(node -p "require('./extension/manifest.json').version")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME doesn't match version $version in extension/manifest.json." >&2
             exit 1
           fi
@@ -46,7 +47,18 @@ jobs:
       - name: Build the Chrome zip and disk image
         run: bash scripts/make-dmg.sh --chromium
 
+      - name: Keep the trial files (TEMPORARY)
+        if: github.ref_type == 'branch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: trial-downloads
+          path: |
+            build/*.dmg
+            build/*.zip
+          retention-days: 7
+
       - name: Attach them to a draft release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
