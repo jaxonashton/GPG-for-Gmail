@@ -4,9 +4,18 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through 47370eeb732e18809fefe594c4f29fbdbb38b1d3 -->
+<!-- changelog:through 2efcc27f653703c9f7bc2211f80952e4f5f9a8f0 -->
 
 ## Unreleased
+
+### New
+
+- The Safari version can be downloaded as a disk image that opens an install window.
+- The Chrome version can also be downloaded as a disk image, to install without the Chrome Web Store.
+
+### Improved
+
+- The Safari version is now built for Apple silicon Macs only. Intel Macs are no longer supported.
 
 ## 2.0.1 - 2026-12-17
 
