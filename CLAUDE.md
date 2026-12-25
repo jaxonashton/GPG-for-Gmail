@@ -11,3 +11,7 @@ Leave them out for README, test, build and other internal changes. Don't add new
 # Unfinished features
 
 Encrypting, signing, file encryption, PGP/MIME reading, public keys and signature checks aren't released. They run only when `globalThis.__PREVIEW__` is true, in builds made with `GPGMAIL_PREVIEW=1`. Until the user says to launch them, keep them off in normal builds and out of the README and changelog. The README text for them is in commit 90fa7bd.
+
+# Releases
+
+Before any release, run `npm run qa` and then the hand checks in QA.md. Don't publish until both pass, and don't report a hand check as done unless someone did it.

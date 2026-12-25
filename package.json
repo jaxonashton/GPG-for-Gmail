@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
     "test": "node --test \"test/*.test.js\"",
+    "qa": "bash scripts/qa.sh",
     "icons": "node scripts/make-icons.mjs",
     "safari": "sh scripts/build-safari-clt.sh --install",
     "chromium": "node scripts/build.mjs --chromium",
