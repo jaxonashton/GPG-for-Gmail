@@ -6,11 +6,12 @@
 #   sh scripts/build-safari-clt.sh            build into build/GPGmail.app
 #   sh scripts/build-safari-clt.sh --install  also copy to ~/Applications and register it
 #   sh scripts/build-safari-clt.sh --zip      also make build/GPGmail-<version>.zip for a release
+#   sh scripts/build-safari-clt.sh --dmg      also make build/GPGmail-<version>.dmg, the styled installer
 #
 # Set GPGMAIL_PREVIEW=1 to turn on unfinished features, for testing only.
 set -e
 
-if [ "$GPGMAIL_PREVIEW" = "1" ] && [ "$1" = "--zip" ]; then
+if [ "$GPGMAIL_PREVIEW" = "1" ] && { [ "$1" = "--zip" ] || [ "$1" = "--dmg" ]; }; then
   echo "Test builds can't be packaged for release. Unset GPGMAIL_PREVIEW." >&2
   exit 1
 fi
@@ -19,8 +20,8 @@ cd "$(dirname "$0")/.."
 MIN_OS=14.0
 VERSION=$(node -p "require('./extension/manifest.json').version")
 BUILD=$(date +%Y%m%d%H%M)
-# Build for both Apple silicon and Intel Macs, then merge with lipo.
-ARCHS="arm64 x86_64"
+# Apple silicon only. Intel Macs are no longer supported.
+ARCHS="arm64"
 SDK=$(xcrun --show-sdk-path)
 
 OUT=build
@@ -96,6 +97,10 @@ if [ "$1" = "--zip" ]; then
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   echo "Packaged $ZIP"
+fi
+
+if [ "$1" = "--dmg" ]; then
+  bash scripts/make-dmg.sh "$APP" "$OUT/GPGmail-$VERSION.dmg"
 fi
 
 if [ "$1" = "--install" ]; then

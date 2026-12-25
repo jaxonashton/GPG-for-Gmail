@@ -139,7 +139,7 @@ npm run watch   # rebuild extension/dist on every change
 npm run build   # build once
 ```
 
-To make a release zip, run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
+To make a release zip (Apple silicon), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
 
 Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview`, `npm run chromium:preview` or `npm run firefox:preview`.
 
