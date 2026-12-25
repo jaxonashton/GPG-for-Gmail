@@ -11,6 +11,7 @@
     "icons": "node scripts/make-icons.mjs",
     "safari": "sh scripts/build-safari-clt.sh --install",
     "chromium": "node scripts/build.mjs --chromium",
+    "chromium:dmg": "bash scripts/make-dmg.sh --chromium",
     "chromium:preview": "GPGMAIL_PREVIEW=1 node scripts/build.mjs --chromium",
     "firefox": "node scripts/build.mjs --firefox",
     "firefox:source": "git archive --format=zip -o build/GPG-for-Gmail-firefox-source.zip HEAD BUILD-FIREFOX.md README.md COPYING COPYING.LESSER package.json package-lock.json extension scripts/build.mjs src",

@@ -1,10 +1,12 @@
 // Draws the DMG window background and the disk (volume) icon.
-//   swiftc scripts/dmg-art.swift -o dmg_art && ./dmg_art <out-dir> <app-icon.png>
+//   swiftc scripts/dmg-art.swift -o dmg_art && ./dmg_art <out-dir> <app-icon.png> [tagline instruction tip footer]
 // Output: <out-dir>/background.png (660x420 pt at 2x) and <out-dir>/VolumeIcon.iconset
 import AppKit
 
 let args = CommandLine.arguments
 guard args.count >= 3 else { print("usage: dmg_art <out-dir> <app-icon.png>"); exit(1) }
+// The words under the icons; the defaults are for the Safari app.
+func word(_ i: Int, _ fallback: String) -> String { args.count > i ? args[i] : fallback }
 let out = URL(fileURLWithPath: args[1])
 let appIcon = NSImage(contentsOfFile: args[2])!
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -54,7 +56,7 @@ let bg = rep(Int(W * S), Int(H * S), points: NSSize(width: W, height: H)) {
     let logo = NSRect(x: 34, y: H - 34 - 44, width: 44, height: 44)
     appIcon.draw(in: logo)
     text("GPG for Gmail", size: 30, weight: .heavy, color(0xF2F1EE), x: 90, topY: 34, H: H, kern: -0.6)
-    text("Read encrypted email in Safari.", size: 14, weight: .semibold, color(0xFFFFFF, 0.62), topY: 44, rightX: W - 34, H: H)
+    text(word(3, "Read encrypted email in Safari."), size: 14, weight: .semibold, color(0xFFFFFF, 0.62), topY: 44, rightX: W - 34, H: H)
     // chevrons between the icons, cyan to magenta
     let cols: [NSColor] = [color(0x19D9FF, 0.6), color(0x8A7BFF, 0.85), color(0xE43FD8, 1.0)]
     for (i, c) in cols.enumerated() {
@@ -71,9 +73,9 @@ let bg = rep(Int(W * S), Int(H * S), points: NSSize(width: W, height: H)) {
         NSBezierPath(roundedRect: r, xRadius: 13, yRadius: 13).fill()
     }
     // instructions and disclaimer
-    text("Drag GPGmail into Applications to install.", size: 20, weight: .bold, .white, centerX: W / 2, topY: 322, H: H, kern: -0.2)
-    text("First open on a new Mac: System Settings \u{203A} Privacy & Security \u{203A} Open Anyway.", size: 12.5, weight: .medium, color(0xFFFFFF, 0.62), centerX: W / 2, topY: 353, H: H)
-    text("Free and open source. Not affiliated with Google or Apple.", size: 11.5, weight: .regular, color(0xFFFFFF, 0.40), centerX: W / 2, topY: 383, H: H)
+    text(word(4, "Drag GPGmail into Applications to install."), size: 20, weight: .bold, .white, centerX: W / 2, topY: 322, H: H, kern: -0.2)
+    text(word(5, "First open on a new Mac: System Settings \u{203A} Privacy & Security \u{203A} Open Anyway."), size: 12.5, weight: .medium, color(0xFFFFFF, 0.62), centerX: W / 2, topY: 353, H: H)
+    text(word(6, "Free and open source. Not affiliated with Google or Apple."), size: 11.5, weight: .regular, color(0xFFFFFF, 0.40), centerX: W / 2, topY: 383, H: H)
 }
 png(bg, out.appendingPathComponent("background.png"))
 
