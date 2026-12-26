@@ -4,7 +4,7 @@ What each build of GPG for Gmail added, improved and fixed. Newest first.
 
 This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gmail/changelog) update themselves. See [Development](README.md#changelog) for how.
 
-<!-- changelog:through 2efcc27f653703c9f7bc2211f80952e4f5f9a8f0 -->
+<!-- changelog:through f3809f3c876e3ad09fe0b8cf0efd3fa051bfbf12 -->
 
 ## Unreleased
 
@@ -12,10 +12,14 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 - The Safari version can be downloaded as a disk image that opens an install window.
 - The Chrome version can also be downloaded as a disk image, to install without the Chrome Web Store.
+- Decrypt messages in iCloud Mail on the web.
+- Choose which email services to use, on the settings page.
+- The Firefox version is available from Firefox Add-ons.
 
 ### Improved
 
 - The Safari version is now built for Apple silicon Macs only. Intel Macs are no longer supported.
+- In Safari, the welcome and settings pages explain how to allow your email sites, so the Decrypt button appears.
 
 ## 2.0.1 - 2026-12-17
 
