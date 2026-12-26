@@ -58,7 +58,7 @@ body:
     attributes:
       label: GPG for Gmail version
       description: Shown in your browser's extension settings.
-      placeholder: For example, 2.0.1
+      placeholder: For example, 2.1.0
     validations:
       required: true
   - type: textarea

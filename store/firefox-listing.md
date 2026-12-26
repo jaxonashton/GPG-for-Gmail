@@ -6,7 +6,7 @@ Copy each block into the matching field on addons.mozilla.org. Field names may d
 
 | What | File | Made by |
 |---|---|---|
-| Add-on | `build/GPG-for-Gmail-firefox-2.0.1.zip` | `npm run firefox` |
+| Add-on | `build/GPG-for-Gmail-firefox-2.1.0.zip` | `npm run firefox` |
 | Source code | `build/GPG-for-Gmail-firefox-source.zip` | `npm run firefox:source` |
 
 - **Where to distribute:** On this site
@@ -20,25 +20,26 @@ Copy each block into the matching field on addons.mozilla.org. Field names may d
 **Summary**
 
 ```text
-Decrypt PGP-encrypted messages in Gmail™ with one click. Your private key stays on your computer.
+Decrypt PGP-encrypted messages in Gmail™ and iCloud Mail with one click. Your private key stays on your computer.
 ```
 
 **Description**
 
 ```text
-Read PGP-encrypted email without leaving Gmail™.
+Read PGP-encrypted email in Gmail™ and iCloud Mail.
 
 Open a message, click Decrypt, and the encrypted text on the page is replaced with the readable version. Decryption happens on your computer.
 
 HOW IT WORKS
 1. Paste your armored private key into the add-on's settings.
-2. Open an encrypted email in Gmail.
-3. Click the Decrypt button in the bottom-right corner and enter your passphrase if asked.
+2. To use iCloud Mail, tick it in the settings and allow access.
+3. Open an encrypted email.
+4. Click the Decrypt button in the bottom-right corner and enter your passphrase if asked.
 
 PRIVATE BY DESIGN
 • Your key, passphrase and messages are never sent to us or anyone else.
 • No account, ads, analytics or tracking.
-• It runs only on mail.google.com.
+• It runs only on Gmail, and on iCloud Mail if you turn it on.
 • Your passphrase isn't saved unless you choose to save it.
 • After you unlock your key, it stays in memory until an hour passes without use or you quit the browser.
 • Open source, so you can check how it works.
@@ -49,7 +50,7 @@ GOOD TO KNOW
 • It only decrypts. It doesn't encrypt or sign email.
 • Your private key is saved in your browser's extension storage. Protect it with a strong passphrase, and only use the add-on on a computer you trust.
 
-Gmail is a trademark of Google LLC. This add-on is not affiliated with or endorsed by Google.
+Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This add-on is not affiliated with or endorsed by Google or Apple.
 ```
 
 | Field | Value |
@@ -69,7 +70,7 @@ A support email is optional and would be public.
 ## Notes for reviewers
 
 ```text
-The add-on finds PGP message blocks on mail.google.com and decrypts them on the user's computer. It makes no network requests. The one fetch() call, in content.js, belongs to the switched-off attachment feature described below and is never reached in this package.
+The add-on finds PGP message blocks on mail.google.com, and on iCloud Mail if the user turns it on, and decrypts them on the user's computer. It makes no network requests. The one fetch() call, in content.js, belongs to the switched-off attachment feature described below and is never reached in this package.
 
 BUILD: see BUILD-FIREFOX.md in the source package (npm ci, then npm run firefox). The bundled libraries are openpgp 6.3.3 and postal-mime 4.2.1, unmodified from npm.
 

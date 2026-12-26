@@ -5,10 +5,11 @@
 <h1 align="center">GPG for Gmail</h1>
 
 <p align="center">
-  Browser extension for Chrome and Safari that decrypts PGP-encrypted messages in Gmail.<br>
+  Browser extension for Chrome, Firefox and Safari that decrypts PGP-encrypted messages in Gmail and iCloud Mail.<br>
   <a href="https://jaxonashton.github.io/apps/gpg-for-gmail/">Website</a> ·
   <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest">Download for Safari</a> ·
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn">Add to Chrome</a> ·
+  <a href="https://addons.mozilla.org/addon/gpg-for-gmail/">Add to Firefox</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -16,13 +17,14 @@
   <a href="COPYING.LESSER"><img src="https://img.shields.io/github/license/jaxonashton/GPG-for-Gmail" alt="License"></a>
   <a href="https://github.com/jaxonashton/GPG-for-Gmail/releases/latest"><img src="https://img.shields.io/github/v/release/jaxonashton/GPG-for-Gmail" alt="Latest release"></a>
   <a href="https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn"><img src="https://img.shields.io/chrome-web-store/v/bjifnfneiohpgcjndhiomgjehfpllfhn" alt="Chrome Web Store version"></a>
+  <a href="https://addons.mozilla.org/addon/gpg-for-gmail/"><img src="https://img.shields.io/amo/v/gpg-for-gmail?label=firefox%20add-on" alt="Firefox Add-ons version"></a>
   <img src="https://img.shields.io/badge/Safari-beta-orange?logo=safari&amp;logoColor=white" alt="Safari: beta">
   <img src="https://img.shields.io/badge/macOS-Apple%20silicon-lightgrey?logo=apple" alt="macOS: Apple silicon">
 </p>
 
 > **This is an updated fork for Safari 27 and later.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome, public beta for Safari and Firefox.
+**Status:** public release for Chrome and Firefox, public beta for Safari. iCloud Mail support is new in 2.1.0.
 
 **Tested on:** Safari 27.2, macOS 27.2 (Apple silicon).
 
@@ -39,11 +41,13 @@
 
 ## What it does
 
-Open an email in Gmail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
+Open an email in Gmail or iCloud Mail and click the blue **Decrypt** button in the bottom-right corner. GPG for Gmail finds every `-----BEGIN PGP MESSAGE-----` block on the page and replaces it with the plaintext. The rest of the email stays as it is.
 
-- **Your private key never touches Gmail's page.** It lives in the extension's background script. The page sends ciphertext in and gets plaintext back.
-- **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside Gmail.
+- **Your private key never touches the email page.** It lives in the extension's background script. The page sends ciphertext in and gets plaintext back.
+- **Decrypted text is always shown as plain text, never as HTML.** A message can't run scripts inside your email.
 - **It doesn't rely on Gmail's internal class names.** It finds messages by their PGP markers, so Gmail redesigns shouldn't break it.
+
+Gmail is on when you install it. To use iCloud Mail, tick it on the welcome page or in the settings.
 
 It only decrypts. It can't encrypt or sign.
 
@@ -53,13 +57,15 @@ It only decrypts. It can't encrypt or sign.
 
 [Add GPG for Gmail to Chrome](https://chromewebstore.google.com/detail/gpg-for-gmail/bjifnfneiohpgcjndhiomgjehfpllfhn) from the Chrome Web Store, then [add your key](#add-your-key). It needs Chrome 120 or later. Chrome installs updates for you.
 
+To install without the store, get **GPG-for-Gmail-chromium-2.1.0.dmg** from the latest release. Drag the folder to Applications, open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**. This copy never updates itself.
+
 Edge, Brave and other Chromium browsers can usually install from the same page, but it hasn't been tested in them.
 
 ### Safari
 
-Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
+Get **GPGmail-2.1.0.dmg** from the [latest release](https://github.com/jaxonashton/GPG-for-Gmail/releases/latest). Runs on Apple silicon.
 
-1. Unzip it and drag **GPGmail.app** into your **Applications** folder.
+1. Open the disk image and drag **GPGmail.app** into your **Applications** folder. (The release also has a zip, if you prefer.)
 2. GPGmail isn't signed with an Apple Developer ID, so macOS blocks it the first time. Use either way to allow it:
    - **Settings:** double-click GPGmail.app and close the warning. Then open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the GPGmail message.
    - **Terminal:** run this once, then open the app normally:
@@ -67,6 +73,10 @@ Get **GPGmail-2.0.1.zip** from the [latest release](https://github.com/jaxonasht
      xattr -dr com.apple.quarantine /Applications/GPGmail.app
      ```
 3. Open GPGmail.app once so Safari finds the extension, then follow [Turn it on in Safari](#turn-it-on-in-safari).
+
+### Firefox
+
+[Add GPG for Gmail to Firefox](https://addons.mozilla.org/addon/gpg-for-gmail/) from Firefox Add-ons, then [add your key](#add-your-key). It needs Firefox 140 or later. Firefox installs updates for you.
 
 Prefer to build it yourself? See the next sections.
 
@@ -87,7 +97,7 @@ If you have Xcode, `npm run safari:xcode` builds the same thing the official way
 
 1. Safari doesn't load unsigned extensions by default. In Safari, open **Settings → Advanced** and turn on **Show features for web developers**.
 2. Open **Settings → Developer** and turn on **Allow unsigned extensions**. Safari turns this off every time it quits, so repeat this step after each restart.
-3. In **Settings → Extensions**, tick **GPGmail**, then allow it on `mail.google.com`.
+3. In **Settings → Extensions**, tick **GPGmail**, then allow it on each email site you use: `mail.google.com` and `www.icloud.com`.
 
 If GPGmail doesn't appear in the list, open GPGmail.app once (from Applications if you downloaded it, or `~/Applications` if you built it), then look again.
 
@@ -114,7 +124,7 @@ It doesn't check GitHub for updates.
 
 ## Build it for Firefox
 
-This build is new. It has been tested on live Gmail in Firefox 162, but not in other Gecko-based browsers such as Waterfox, LibreWolf or Zen. It needs version 140 or later and [Node.js](https://nodejs.org) to build.
+Most people should [install it from Firefox Add-ons](https://addons.mozilla.org/addon/gpg-for-gmail/). This build has been tested on live Gmail in Firefox 162, but not in other Gecko-based browsers such as Waterfox, LibreWolf or Zen. It needs version 140 or later and [Node.js](https://nodejs.org) to build.
 
 ```bash
 npm install
@@ -156,7 +166,7 @@ After changing code, run `npm run safari` again to update the app, then reload t
 | Path | What it is |
 |---|---|
 | `src/background.js` | Holds the key and decrypts (openpgp.js v6) |
-| `src/content.js` | The Decrypt button and in-page rendering on Gmail |
+| `src/content.js` | The Decrypt button and in-page rendering |
 | `src/options.js`, `extension/options.html` | Settings page for your key |
 | `extension/manifest.json` | Extension manifest (Manifest V3) |
 | `scripts/build.mjs` | Bundles the extension for Safari, Chromium or Firefox |
@@ -191,4 +201,4 @@ The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was publish
 
 ## Trademarks
 
-Gmail is a trademark of Google LLC. This project is not affiliated with or endorsed by Google.
+Gmail is a trademark of Google LLC. iCloud is a trademark of Apple Inc. This project is not affiliated with or endorsed by Google or Apple.

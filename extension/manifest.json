@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GPGmail",
-  "description": "Decrypt PGP-encrypted messages in Gmail.",
-  "version": "2.0.1",
+  "description": "Decrypt PGP-encrypted messages in Gmail and iCloud Mail.",
+  "version": "2.1.0",
   "permissions": ["storage"],
   "host_permissions": ["https://api.github.com/*"],
   "background": {
