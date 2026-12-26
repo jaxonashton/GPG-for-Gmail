@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as openpgp from 'openpgp';
 
 globalThis.__PREVIEW__ = true; // these features are off in normal builds
+globalThis.__MIME__ = true;
 
 const store = {};
 let listener;

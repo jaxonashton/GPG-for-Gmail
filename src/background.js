@@ -12,6 +12,7 @@ import { toBase64, fromBase64 } from './bytes.js';
 import { looksLikeMime, parseMime } from './mime.js';
 import { checkForUpdate } from './update.js';
 import { sessionKey } from './session-key.js';
+import { listServices, registerScripts, setService } from './services.js';
 
 let unlockedKey = null; // kept in memory only, dropped when the browser unloads the worker
 const session = sessionKey(globalThis.__STORE__ ? api.storage.session : undefined);
@@ -68,10 +69,13 @@ async function handleDecryptAny({ data, name = '', passphrase }) {
     if (!block) throw codedError('BAD_MESSAGE', 'Could not find a complete PGP message in that file.');
     input = { armored: block };
   }
-  const res = await decryptMessage(input, key, await getVerificationKeys(), 'binary');
+  const res = await decryptMessage(input, key, globalThis.__PREVIEW__ ? await getVerificationKeys() : [], 'binary');
   if (looksLikeMime(res.data, name)) {
-    return { kind: 'mime', message: await parseMime(res.data), signature: res.signature };
+    const message = await parseMime(res.data);
+    return globalThis.__PREVIEW__ ? { kind: 'mime', message, signature: res.signature } : { kind: 'mime', message };
   }
+  // Decrypting other files is a separate feature.
+  if (!globalThis.__PREVIEW__) throw codedError('NOT_MIME', 'That file is not an encrypted email. Choose the encrypted.asc file that came with the email.');
   const fallback = name.replace(/\.(pgp|gpg|asc)$/i, '') || 'decrypted-file';
   return { kind: 'file', name: res.filename || fallback, data: toBase64(res.data), signature: res.signature };
 }
@@ -174,12 +178,41 @@ async function handleSign({ text, passphrase }) {
   return { armored: await signText(text, await getDecryptionKey(passphrase)) };
 }
 
+// iCloud Mail shows emails in frames, while the button is in the main page
+// (frame 0). These pass messages between the two, within the same tab.
+const fromMainPage = (sender) => {
+  if (!sender.tab || sender.frameId !== 0) throw codedError('NOT_ALLOWED', 'Only the main page can do that.');
+};
+
+async function handleAskFrames(message, sender) {
+  fromMainPage(sender);
+  // Resolves with the first frame that answers. With none, browsers differ.
+  const found = await api.tabs.sendMessage(sender.tab.id, { type: 'findMessages' }).catch(() => false);
+  return { found: found === true };
+}
+
+async function handleFrameMessages({ messages, mime }, sender) {
+  if (!sender.tab || !sender.frameId) return {};
+  await api.tabs.sendMessage(sender.tab.id, { type: 'frameMessages', frameId: sender.frameId, messages, ...(mime && { mime: true }) }, { frameId: 0 }).catch(() => {});
+  return {};
+}
+
+async function handleFrameResults({ frameId, results }, sender) {
+  fromMainPage(sender);
+  // The email may have been closed in the meantime.
+  await api.tabs.sendMessage(sender.tab.id, { type: 'showResults', results }, { frameId }).catch(() => {});
+  return {};
+}
+
 const handlers = {
   decrypt: handleDecrypt,
+  askFrames: handleAskFrames,
+  frameMessages: handleFrameMessages,
+  frameResults: handleFrameResults,
+  ...(globalThis.__MIME__ && { decryptAny: handleDecryptAny }),
   ...(globalThis.__PREVIEW__ && {
     encrypt: handleEncrypt,
     encryptFile: handleEncryptFile,
-    decryptAny: handleDecryptAny,
     sign: handleSign,
     listPublicKeys: handleListPublicKeys,
     addPublicKeys: handleAddPublicKeys,
@@ -197,6 +230,8 @@ const handlers = {
       currentVersion: api.runtime.getManifest().version,
     }),
   }),
+  getServices: async () => ({ services: await listServices() }),
+  setService: async ({ id, on }) => { await setService(id, on); return {}; },
   openOptions: async () => { await api.runtime.openOptionsPage(); return {}; },
 };
 
@@ -205,7 +240,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id && sender.id !== api.runtime.id) return false;
   const handler = handlers[message && message.type];
   if (!handler) return false;
-  handler(message)
+  handler(message, sender)
     .then(sendResponse)
     .catch((err) => sendResponse({ error: { code: err.code || 'FAILED', message: err.message, missing: err.missing } }));
   return true; // keep the channel open for the async reply
@@ -219,6 +254,7 @@ function codedError(code, message) {
 
 // Open a welcome page the first time the extension is installed (not on updates).
 api.runtime.onInstalled.addListener((details) => {
+  registerScripts(); // an update clears them
   if (details.reason === 'install') {
     api.tabs.create({ url: api.runtime.getURL('welcome.html') });
   }
