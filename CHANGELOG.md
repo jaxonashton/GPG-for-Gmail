@@ -8,6 +8,8 @@ This file and the [changelog page](https://jaxonashton.github.io/apps/gpg-for-gm
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-26
+
 ### New
 
 - The Safari version can be downloaded as a disk image that opens an install window.
