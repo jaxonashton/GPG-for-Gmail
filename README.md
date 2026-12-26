@@ -22,22 +22,11 @@
   <img src="https://img.shields.io/badge/macOS-Apple%20silicon-lightgrey?logo=apple" alt="macOS: Apple silicon">
 </p>
 
-> **This is an updated fork for Safari 27 and later.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
+> **This is an updated fork for Safari, Chrome and Firefox.** It is based on [kfatehi/GPG-For-Gmail.safariextension](https://github.com/kfatehi/GPG-For-Gmail.safariextension) by Keyvan Fatehi (2015). That version used Safari's legacy `.safariextension` format, which stopped working in Safari 12. This fork rewrites it as a modern Safari Web Extension and can be built without Xcode. The original files are kept unchanged in [legacy/](legacy/).
 
-**Status:** public release for Chrome and Firefox, public beta for Safari. iCloud Mail support is new in 2.1.0.
+**Status:** public release for Chrome and Firefox, public beta for Safari. iCloud Mail support is new in 2.1.0. In Chrome and Firefox it arrives when their stores approve the update.
 
-**Tested on:** Safari 27.2, macOS 27.2 (Apple silicon).
-
-### Changes from the original
-
-- **Rebuilt as a Safari Web Extension.** It uses Manifest V3 and the standard `browser.*` APIs, and it runs inside a small Mac app.
-- **Updated encryption library.** It uses openpgp.js v6 instead of v1.
-- **Works without Gmail's internal class names.** It finds messages by their PGP markers, so Gmail's redesigns shouldn't break it.
-- **Safer handling of your key and messages.**
-  - The private key is no longer printed to the browser console.
-  - You don't have to save your passphrase.
-  - Decrypted text can't inject HTML into Gmail.
-- **Tests:** decryption tests are included.
+**Tested on:** Safari 27.2 on macOS 27.2 (Apple silicon), and on live Gmail in Chrome 159 and Firefox 162.
 
 ## What it does
 
@@ -73,6 +62,8 @@ Get **GPGmail-2.1.0.dmg** from the [latest release](https://github.com/jaxonasht
      xattr -dr com.apple.quarantine /Applications/GPGmail.app
      ```
 3. Open GPGmail.app once so Safari finds the extension, then follow [Turn it on in Safari](#turn-it-on-in-safari).
+
+The Safari version checks GitHub once a day for a newer release. It sends nothing about you.
 
 ### Firefox
 
@@ -118,9 +109,7 @@ npm run chromium
 
 After changing code, run `npm run chromium` again, then click the reload arrow on GPG for Gmail's card in `chrome://extensions`. The same build also makes `build/GPG-for-Gmail-chromium-<version>.zip` for sharing.
 
-If you don't save your passphrase, the Chrome version keeps your key unlocked in memory until an hour passes without use or you quit the browser.
-
-It doesn't check GitHub for updates.
+If you don't save your passphrase, the Chrome version keeps your key unlocked in memory until an hour passes without use or you quit the browser. It doesn't check GitHub for updates.
 
 ## Build it for Firefox
 
@@ -147,17 +136,33 @@ Go to **Safari → Settings → Extensions → GPGmail → Settings** (or click 
 gpg --export-secret-key -a "Your Name" | pbcopy
 ```
 
+`pbcopy` is for a Mac. On Windows or Linux, leave off `| pbcopy` and copy the output.
+
 Saving the passphrase is optional. If you don't save it, GPG for Gmail asks for it the first time you decrypt and keeps it only in memory.
+
+## Changes from the original
+
+- **Rebuilt as a Safari Web Extension.** It uses Manifest V3 and the standard `browser.*` APIs, and it runs inside a small Mac app.
+- **Updated encryption library.** It uses openpgp.js v6 instead of v1.
+- **Works without Gmail's internal class names.** It finds messages by their PGP markers, so Gmail's redesigns shouldn't break it.
+- **Safer handling of your key and messages.**
+  - The private key is no longer printed to the browser console.
+  - You don't have to save your passphrase.
+  - Decrypted text can't inject HTML into Gmail.
+- **Tests:** decryption tests are included.
 
 ## Development
 
 ```bash
 npm test        # decryption tests with a throwaway key
+npm run qa      # the automated checks to run before a release
 npm run watch   # rebuild extension/dist on every change
 npm run build   # build once
 ```
 
 To make a release zip (Apple silicon), run `sh scripts/build-safari-clt.sh --zip`. It writes `build/GPGmail-<version>.zip`.
+
+Pushing a version tag such as `v2.1.0` builds the Safari and Chrome downloads and attaches them to a draft release. Before publishing it, pass both parts of [QA.md](QA.md).
 
 Unfinished features are switched off in normal builds. To test them, run `npm run safari:preview`, `npm run chromium:preview` or `npm run firefox:preview`.
 
@@ -167,6 +172,10 @@ After changing code, run `npm run safari` again to update the app, then reload t
 |---|---|
 | `src/background.js` | Holds the key and decrypts (openpgp.js v6) |
 | `src/content.js` | The Decrypt button and in-page rendering |
+| `src/pgp.js` | The OpenPGP work, kept apart from browser APIs so it can be tested |
+| `src/services.js` | The supported email services and which are turned on |
+| `src/session-key.js` | Keeps the key unlocked between emails in Chromium browsers and Firefox |
+| `src/update.js` | Checks GitHub for a newer release (Safari) |
 | `src/options.js`, `extension/options.html` | Settings page for your key |
 | `extension/manifest.json` | Extension manifest (Manifest V3) |
 | `scripts/build.mjs` | Bundles the extension for Safari, Chromium or Firefox |
@@ -191,13 +200,13 @@ Changelog-Fixed: ...
 
 ## License
 
-The Safari 27+ port (everything outside `legacy/`) is licensed under the [GNU Lesser General Public License v3.0 or later](COPYING.LESSER) (LGPL-3.0-or-later). The LGPL builds on the [GNU GPL v3](COPYING), so both texts are included. openpgp.js, which this extension bundles, is also LGPL-3.0-or-later.
+This version (everything outside `legacy/`) is licensed under the [GNU Lesser General Public License v3.0 or later](COPYING.LESSER) (LGPL-3.0-or-later). The LGPL builds on the [GNU GPL v3](COPYING), so both texts are included. openpgp.js, which this extension bundles, is also LGPL-3.0-or-later.
 
 The original 2015 code in [legacy/](legacy/) is by Keyvan Fatehi and was published without a license, so the LGPL does not apply to it. It is kept here unchanged for reference.
 
 ## Report a problem
 
-[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jaxonashton.github.io/apps/contact/).
+[Open an issue](https://github.com/jaxonashton/GPG-for-Gmail/issues/new/choose) to report a bug or suggest a feature. Issues are public, so never post a private key, passphrase or decrypted email. For anything private, including security problems, use the [contact page](https://jaxonashton.github.io/apps/contact/). See also the [privacy policy](https://jaxonashton.github.io/apps/privacy/).
 
 ## Trademarks
 
